@@ -14,6 +14,11 @@ const app = express();
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: true } });
 
+// Uyku engelleyici (ücretsiz barındırmada dışarıdan düzenli ping atılır)
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.size });
+});
+
 // Derlenmiş istemci varsa onu sun (üretim)
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (existsSync(dist)) {
@@ -132,6 +137,7 @@ io.on('connection', (socket) => {
   act('endDiscussion', (r, id) => r.endDiscussion(id));
   act('force', (r, id) => r.forceAdvance(id));
   act('lobby', (r, id) => r.backToLobby(id));
+  act('guess', (r, id, target: string) => r.setGuess(id, String(target)));
 
   socket.on('disconnect', () => {
     const { room, playerId } = ctx;

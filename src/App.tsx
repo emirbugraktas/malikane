@@ -4,6 +4,7 @@ import { useSecondsLeft } from './components';
 import { clearSession, loadSession, request, saveSession, socket } from './socket';
 import { isSoundOn, play, setSoundOn, startAmbient, stopAmbient, unlockAudio, vibrate } from './sound';
 import { ROLES } from '../shared/roles';
+import { narratorOn, narratorSupported, setNarrator, speak, stopSpeaking } from './narrator';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import {
@@ -23,6 +24,8 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [sound, setSound] = useState(isSoundOn());
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [narr, setNarr] = useState<boolean | null>(null); // null = varsayılan (ev sahibiyse açık)
+  const [slow, setSlow] = useState(false);
   const offset = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -69,6 +72,15 @@ export function App() {
     };
   }, []);
 
+  // Bağlantı 5 saniyeden uzun yoksa sunucunun uyandığını söyle
+  useEffect(() => {
+    if (connected) return setSlow(false);
+    const t = window.setTimeout(() => setSlow(true), 5000);
+    return () => window.clearTimeout(t);
+  }, [connected]);
+
+  const narratorEnabled = narr ?? (view ? narratorOn(view.hostId === view.me.id) : false);
+
   // Aşama değişiminde ses + titreşim
   const lastPhase = useRef<Phase | null>(null);
   useEffect(() => {
@@ -77,13 +89,20 @@ export function App() {
     lastPhase.current = view.phase;
     if (!prev) return; // ilk yükleme / yeniden bağlanmada çalma
     const later = (fn: () => void, ms: number) => window.setTimeout(fn, ms);
+    const say = (t: string) => {
+      if (narratorEnabled) later(() => speak(t), 700);
+    };
     switch (view.phase) {
       case 'role':
         play('door');
+        say('Kapılar kapandı. Herkes rolünü gizlice öğrensin.');
         break;
       case 'night':
         play('night');
         vibrate([200, 100, 200]);
+        say(
+          `${view.round}. gece çöktü. Herkes gözlerini kapatsın. ${view.event ? view.event.title + '. ' + view.event.text : ''} ${view.ritual ?? ''}`,
+        );
         break;
       case 'morning': {
         const m = view.morning;
@@ -97,25 +116,30 @@ export function App() {
           play('gasp');
           later(() => play('heal'), 600);
         } else play('morning');
+        if (m) say(`Sabah oldu. ${m.headline} ${m.flavor}`);
         if (m?.healedId) later(() => play('heal'), 1400);
         if (m?.silencedId) later(() => play('silence'), 2200);
         break;
       }
       case 'discussion':
         play('bell');
+        if (view.challenge) say(`Tartışma başlasın. ${view.challenge}`);
         break;
       case 'vote':
         play('heartbeat');
         vibrate(150);
+        say(`Oylama zamanı. ${view.ritual ?? ''}`);
         break;
       case 'voteResult':
         play('reveal');
+        if (view.voteResult) say(view.voteResult.text);
         vibrate(300);
         if (view.voteResult?.eliminatedId) later(() => play('gasp'), 900);
         break;
       case 'ended': {
         const myTeam = view.me.role ? ROLES[view.me.role].team : undefined;
         play(myTeam === view.winner ? 'win' : 'lose');
+        if (view.winnerText) say(view.winnerText);
         vibrate([100, 50, 100, 50, 100]);
         break;
       }
@@ -159,6 +183,21 @@ export function App() {
             >
               {sound ? '🔊' : '🔇'}
             </button>
+            {narratorSupported && (
+              <button
+                className="icon-btn"
+                aria-label={narratorEnabled ? 'Anlatıcıyı kapat' : 'Anlatıcıyı aç'}
+                title="Sesli anlatıcı"
+                onClick={() => {
+                  setNarrator(!narratorEnabled);
+                  setNarr(!narratorEnabled);
+                  if (narratorEnabled) stopSpeaking();
+                  else speak('Anlatıcı açıldı.');
+                }}
+              >
+                {narratorEnabled ? '🗣️' : '🤐'}
+              </button>
+            )}
             {confirmLeave ? (
               <>
                 <button className="icon-btn danger" onClick={leave}>
@@ -177,7 +216,13 @@ export function App() {
         </header>
       )}
 
-      {!connected && <div className="offline-bar">Bağlantı koptu, yeniden bağlanılıyor…</div>}
+      {!connected && (
+        <div className="offline-bar">
+          {slow
+            ? 'Sunucu uyuyor olabilir, uyanması 30-60 saniye sürebilir. Bekle, otomatik bağlanacak…'
+            : 'Bağlantı koptu, yeniden bağlanılıyor…'}
+        </div>
+      )}
 
       <main>
         {resuming ? (

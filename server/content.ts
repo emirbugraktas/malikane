@@ -83,6 +83,7 @@ export const PACKS: Record<ScenarioId, ScenarioPack> = {
       iyi: 'Casuslar ve Canavar kapı dışarı edildi. Şömine yeniden yandı, çay demlendi.',
       casus: 'Malikânenin tapusu artık gizli örgütte. Kimse fark etmedi bile.',
       canavar: 'Son ışık da söndü… ve karanlıktan memnun bir geğirme sesi geldi.',
+      soytari: 'Soytarı atıldı ve gülerek şapkasını salladı. Malikânenin kuralı: en komik olan kazanır.',
     },
   },
 
@@ -142,6 +143,7 @@ export const PACKS: Record<ScenarioId, ScenarioPack> = {
       iyi: 'Hainler bir sonraki istasyonda indirildi. Tren düdüğünü çaldı ve neşeyle yola koyuldu.',
       casus: 'Trenin rotası gizlice değiştirildi. Varış noktası: gizli örgüt karargâhı.',
       canavar: 'Tren sabah istasyona vardı. İçinden sadece tok bir canavar indi ve bileti zımbalattı.',
+      soytari: 'Soytarı trenden indirildi ve peron boyunca el sallayarak yürüdü. Kondüktör bile gülümsedi.',
     },
   },
 
@@ -200,6 +202,7 @@ export const PACKS: Record<ScenarioId, ScenarioPack> = {
       iyi: 'Yollar açıldı, hainler polise teslim edildi. Herkese bedava sıcak çikolata!',
       casus: 'Otel artık gizli örgütün kış üssü. Yorumlarda beş yıldız var.',
       canavar: 'Bahar geldi, kar eridi. Otelde sadece mutlu bir canavar ve dolu bir buzdolabı kaldı.',
+      soytari: 'Soytarı otelden atıldı ve karda kartopu kıvamında bir zafer dansı yaptı.',
     },
   },
 
@@ -258,6 +261,7 @@ export const PACKS: Record<ScenarioId, ScenarioPack> = {
       iyi: 'Sis dağıldı, hainler cankurtaran botuna bindirildi. Kara göründü!',
       casus: 'Gemi rotasını değiştirdi. Haritada olmayan bir adaya doğru gidiyor.',
       canavar: 'Gemi limana boş yanaştı. Sadece güvertede güneşlenen, tok bir canavar var.',
+      soytari: 'Soytarı sala atıldı ve sırıtarak \'Ben zaten yüzmeye geldim\' dedi. Kazanan o.',
     },
   },
 
@@ -316,6 +320,243 @@ export const PACKS: Record<ScenarioId, ScenarioPack> = {
       iyi: 'Hainler yakalandı, kamp lideri de malzeme çadırında uyuyor bulundu. Herkese rozet!',
       casus: 'Kamp artık gizli örgütün eğitim üssü. İzci andı da değiştirildi.',
       canavar: 'Kamp sezonu bitti. Kampta sadece kamp ateşinin başında marshmallow kızartan bir canavar kaldı.',
+      soytari: 'Soytarı kamptan atıldı ve kamp ateşinin etrafında zafer şarkısı söyledi. Bu yıl rozet onun.',
+    },
+  },
+
+  // ------------------------------------------------------------------
+  okul: {
+    rooms: ['Fen laboratuvarı', 'Müdür odası', 'Spor salonu', 'Kantin', 'Kütüphane', 'Bodrum kazan dairesi', 'Öğretmenler odası', 'Okul bahçesi'],
+    items: ['kırık tebeşir', 'bozuk karne', 'kayıp ödev', 'ıslak sünger', 'tek eldiven', 'çürük elma'],
+    wander: [
+      'Okul zili gece yarısı çaldı. Ders başlıyor mu, sınıfa mı gitmeli?',
+      'Koridorda eski bir sınıf listesi okunuyor. Senin adın da var.',
+      'Kantinden kızarmış ekmek kokusu geliyor. Kantin 1998\'de kapanmıştı.',
+      'Tahtada "Ödevini yapmadın" yazıyor. Yazı hâlâ ıslak.',
+    ],
+    firstNight: [
+      'Okulda ilk gece kimse kaybolmadı. Ama bütün sıraların altında aynı ıslak ayak izi var.',
+      'İlk gece sakin geçti. Sadece zil üç kez çaldı ve kimse açıklama yapmadı.',
+    ],
+    victim: [
+      '{name} gece yoklamada yoktu. Sırasında sadece bir kalem kaldı ve kalem hâlâ yazıyor.',
+      '{name} laboratuvara girdi ve çıkmadı. Kapıda "Sessizlik! Sınav var." yazıyor.',
+      '{name} kayıp! Karnesinde tek bir not var: "Devamsız."',
+      '{name} sabah içtimaya çıkmadı. Dolabında sadece bir sandviç ve bir veda mektubu var, ikisi de bayat.',
+      '{name} müdür odasına çağrıldı. Müdür odası kilitliydi, müdür 2003\'te emekli olmuştu.',
+    ],
+    wounded: [
+      '{name} gece koridorda bir şeyle karşılaştı! Kaçtı ama kolunda silgi yanığı gibi bir iz var 🩹.',
+      '{name} sabah spor salonunda voleybol filesine dolanmış halde bulundu. Yaralı 🩹.',
+      '{name:in} önlüğü yırtılmış, kendisi kantin tezgâhının altında. Yaralı 🩹.',
+    ],
+    saved: [
+      'Gece bir çığlık! Doktor revirden fırladı, saldırganı ıslak süngerle kovaladı. Kurban gayet iyi.',
+      'Biri saldırıya uğradı ama Doktor "Revire gel, yaranı saralım!" diye bağırarak araya girdi.',
+      'Koridorda bir boğuşma, sonra "Zil çaldı, herkes sıraya!" sesi. Kimse ölmedi.',
+    ],
+    healed: ['{name:in} yarası iyileşti. Revirdeki o meşhur kırmızı ilaç yine mucize yarattı.'],
+    quiet: [
+      'Sakin bir gece geçti. Sadece biri sınıfta uykusunda yoklama verdi.',
+      'Kimse kaybolmadı. Ama tahtadaki ödev bir gün ileriye atılmış.',
+      'Sessiz bir gece. Kantin dolabındaki tost makinesi kendi kendine çalıştı.',
+    ],
+    morning: [
+      'Müdürün koltuğu gece boyunca döndü. Biri oturuyormuş gibi gıcırdadı.',
+      'Bütün sıraların üzerine "Ben buradaydım" yazılmış. Yazılar farklı el yazısıyla.',
+      'Okul zili sabah kendi kendine "Günaydın" dedi. Zil konuşmaz.',
+      'Sınıf defterindeki devamsızlık sayısı bir artmış. Ama kimse eksik değil.',
+      'Spor salonunda basketbol topu hâlâ sekiyor. Kimse oynamıyor.',
+      'Bahçedeki çınar ağacında sabah okul çantaları asılı bulundu.',
+      'Fen laboratuvarında bir şişe kendi kendine "ben içilmem" yazmış.',
+      'Tahtanın köşesinde küçük bir çarpı işareti var. Altında bir isim silinmiş.',
+    ],
+    silence: [
+      '{name} bugün susturuldu! Ağzına koca bir çiğnenmiş sakız yapışmış.' + SILENCE_SUFFIX,
+      '{name:in} dudaklarına tebeşirle fermuar çizilmiş.' + SILENCE_SUFFIX,
+    ],
+    winners: {
+      iyi: 'Hainler müdürün odasına gönderildi. Okul zili bu kez normal çaldı, herkes eve gitti.',
+      casus: 'Okul artık gizli örgütün kampüsü. Zil çalar ama kimse ders yapmaz.',
+      canavar: 'Karne günü geldi. Okulda sadece tok bir canavar ve bomboş bir kantin kaldı.',
+      soytari: 'Soytarı atıldı ve sınıf alkış tuttu. Müdür bile güldü. Sınıfın en komiği kazandı.',
+    },
+  },
+
+  // ------------------------------------------------------------------
+  lunapark: {
+    rooms: ['Dönme dolap', 'Korku tüneli', 'Çarpışan araba pisti', 'Atlıkarınca', 'Biletçi kulübesi', 'Ayna salonu', 'Pamuk şeker tezgâhı', 'Palyaço çadırı'],
+    items: ['paslı bilet', 'pamuk şeker', 'palyaço burnu', 'kırık balon', 'ayna parçası', 'şişme çekiç'],
+    wander: [
+      'Atlıkarınca gece yarısı kendi kendine dönmeye başladı. Bineyim mi?',
+      'Hoparlörden "Hoş geldiniz!" diye bir ses yankılanıyor. Park yıllardır kapalı.',
+      'Pamuk şeker makinesinden hâlâ şeker çıkıyor. Kim yapıyor?',
+      'Ayna salonunda yansımanın bir an geç kıpırdadığını fark ettin.',
+    ],
+    firstNight: [
+      'Lunaparkta ilk gece kimse kaybolmadı. Ama bütün atlar atlıkarıncada yön değiştirmiş.',
+      'İlk gece sakin geçti. Sadece dönme dolap iki tur attı ve kahkaha sesi geldi.',
+    ],
+    victim: [
+      '{name} korku tüneline girdi ve çıkmadı. Tünelde hâlâ bir çığlık yankılanıyor, ama sanki eğleniyormuş gibi.',
+      '{name} kayıp! Dönme dolabın en üst kabininde sadece bir pamuk şeker kaldı.',
+      '{name} sabah çarpışan arabalardan birinin içinde bulunamadı. Araba boş ama direksiyon hâlâ sıcak.',
+      '{name} biletçi kulübesinde son görüldü. Kulübede tek bir bilet kalmış: "Tek yön."',
+      '{name} ortadan kayboldu. Ayna salonunda artık bir yansıma fazla.',
+    ],
+    wounded: [
+      '{name} gece palyaço çadırında bir şeyle boğuştu! Kaçtı ama yüzünde garip bir boya izi var 🩹.',
+      '{name} sabah atlıkarıncada bir atın üstünde baygın bulundu. Yaralı 🩹.',
+      '{name:in} montu yırtılmış, kendisi şişme kaleye saklanmış. Yaralı 🩹.',
+    ],
+    saved: [
+      'Gece bir çığlık! Doktor şişme çekiçle saldırganı kovaladı. Kurban pamuk şekerle teselli ediliyor.',
+      'Biri saldırıya uğradı ama Doktor "Bu bilet geçersiz!" diye bağırıp araya girdi.',
+      'Korku tünelinde bir hırıltı, ardından Doktor\'un düdüğü. Kimse ölmedi, herkes tamamen uyandı.',
+    ],
+    healed: ['{name:in} yarası iyileşti. Biletçinin sakladığı sihirli elma şekeri işe yaradı.'],
+    quiet: [
+      'Sakin bir gece geçti. Sadece uzaktan organ müziği ve bir hıçkırık duyuldu.',
+      'Kimse kaybolmadı. Ama bütün balonlar bir gecede küçülmüş.',
+      'Sessiz bir gece. Atlıkarınca bir tur attı, bir tur durdu, sonra yine attı.',
+    ],
+    morning: [
+      'Dönme dolabın yanında dev bir ayak izi var. Sonra bir palyaço ayakkabısı olduğu anlaşıldı. Yine de ürkütücü.',
+      'Pamuk şeker tezgâhının arkasında kimse yok ama tezgâh "Açık" yazıyor.',
+      'Hoparlörden anons: "Eğlence bitti. Ya da başlıyor. Karar veremedik."',
+      'Aynaların hepsi gece sisle kaplanmış. Birinde "yardım" yazıyor.',
+      'Atlıkarıncanın müzik kutusu aynı melodiyi çalıyor. Melodi sürekli yarım kalıyor.',
+      'Çarpışan arabalardan biri tek başına pistte yavaşça dönüyor.',
+      'Biri bütün balonları bağlamış. Hepsi bir yöne bakıyor: bir kişiye.',
+      'Palyaço çadırının önünde dev bir ayakkabı izi ve şeker kâğıtları var.',
+    ],
+    silence: [
+      '{name} bugün susturuldu! Ağzına koca bir pamuk şeker tıkanmış.' + SILENCE_SUFFIX,
+      '{name:in} ağzına şişme bir balon bağlanmış, konuşamıyor.' + SILENCE_SUFFIX,
+    ],
+    winners: {
+      iyi: 'Hainler korku tünelinden kovuldu. Lunapark yeniden açıldı, bilet bedava!',
+      casus: 'Lunapark gizli örgütün eğlence merkezi oldu. Giriş ücretli, çıkış yok.',
+      canavar: 'Işıklar söndü, müzik kesildi. Lunaparkta sadece pamuk şekerli bir canavar kaldı.',
+      soytari: 'Soytarı atıldı ve alkışlarla sahneden indi. Bu lunaparkın tek gerçek palyaçosu oydu.',
+    },
+  },
+
+  // ------------------------------------------------------------------
+  uzay: {
+    rooms: ['Kontrol odası', 'Kargo bölümü', 'Hava kilidi', 'Yaşam modülü', 'Laboratuvar modülü', 'Yemek bölümü', 'Güneş paneli koridoru', 'Kapsül odası'],
+    items: ['kırık kask', 'oksijen tüpü', 'tek eldiven', 'kayıp tornavida', 'sebze tüpü', 'bozuk telsiz'],
+    wander: [
+      'Yerçekimi bir an bozuldu, bir süre tavandan baktın. Sonra yürüyüşe çıktın.',
+      'İstasyon bilgisayarı gece yarısı "Ben iyiyim." diye bip bip öttü. Kimse sormamıştı.',
+      'Yemek bölümünden tuhaf bir kokuyor. Dondurulmuş makarna kendini ısıtıyor.',
+      'Oksijen göstergesi yanıp sönüyor. Merak ettin, bakmaya gittin.',
+    ],
+    firstNight: [
+      'İstasyonda ilk gece kimse kaybolmadı. Ama kargo bölümündeki bütün kutular yer değiştirmiş.',
+      'İlk gece sakin geçti. Bilgisayar sadece "Mürettebat sayısı: ?" diye mırıldandı.',
+    ],
+    victim: [
+      '{name} hava kilidine gitti ve geri dönmedi. Kilit hâlâ açık, ışığı yeşil.',
+      '{name} kayıp! Kapsülünde sadece boş bir uyku tulumu ve bir sebze tüpü var.',
+      '{name} gece vardiyasında son görüldü. Telsizinden bir fısıltı geliyor: "Dışarısı çok güzel."',
+      '{name} ortadan kayboldu. Kamera kayıtları sadece bir gölgeyi ve yüzen bir kaskı gösteriyor.',
+      '{name} sabah kontrol odasına gelmedi. Koltuğunda sadece bir bip sesi ve bozuk bir telsiz kaldı.',
+    ],
+    wounded: [
+      '{name} gece güneş paneli koridorunda bir şeyle karşılaştı! Kaçtı ama kaskı çatlak ve kendisi yaralı 🩹.',
+      '{name} sabah yaşam modülünde baygın bulundu. Kolunda tuhaf bir ısırık izi var 🩹.',
+      '{name:in} uzay giysisi yırtılmış, kendisi şokta. Yaralı 🩹.',
+    ],
+    saved: [
+      'Gece bir alarm! Doktor tıbbi kitiyle fırladı ve saldırganı oksijen tüpüyle kovaladı. Kurban gayet iyi.',
+      'Biri saldırıya uğradı ama Doktor "Bu bir tahliye değil, sadece bir pansuman!" diye bağırarak yetişti.',
+      'Hava kilidinde boğuşma, sonra Doktor\'un "Hepiniz dışarı, hasta içeri!" sesi. Kimse ölmedi.',
+    ],
+    healed: ['{name:in} yarası iyileşti. İstasyonun tıbbi robotu yine harika iş çıkardı.'],
+    quiet: [
+      'Sakin bir gece geçti. Sadece istasyon bir kez "Ben iyiyim." dedi ve sustu.',
+      'Kimse kaybolmadı. Ama yemek bölümündeki bütün sebze tüpleri bir gecede boşalmış.',
+      'Sessiz bir gece. Dışarıda bir yıldız göz kırptı. Ya da göz kırpan bir şeydi.',
+    ],
+    morning: [
+      'Kontrol panelinde bir ışık sürekli "Dışarıdan biri var" yanıp sönüyor. Sonra söndü. Sonra yine yandı.',
+      'Bilgisayar sabah anonsu yaptı: "Mürettebat tam. Ya da değil. Sayamıyorum."',
+      'Güneş paneli koridorunda ayak izleri var. Yerçekimi yok. İzler tavanda.',
+      'Telsizden sabaha kadar mors alfabesiyle "SOS" ya da "YEMEK" geldi. Anlaşılmadı.',
+      'Laboratuvardaki bitki gece boyunca büyümüş ve kapıya doğru uzanıyor.',
+      'Yemek bölümünün buzdolabında bir not var: "Dolabı açmayın. Bu bir uyarı."',
+      'Kapsül odasının camında nefes buğusu var. İçeriden.',
+      'Yörüngede bir gece daha geçti. Dünya mavi, siz ise kaygılı.',
+    ],
+    silence: [
+      '{name} bugün susturuldu! Kaskı ağzına kadar kapanmış, çıkmıyor.' + SILENCE_SUFFIX,
+      '{name:in} telsizi bozuldu, sesi çıkmıyor. Sadece "bzzt" duyuluyor.' + SILENCE_SUFFIX,
+    ],
+    winners: {
+      iyi: 'Hainler hava kilidinden dışarı bakmaya gönderildi. İstasyon sağ salim Dünya\'ya döndü.',
+      casus: 'İstasyonun rotası gizlice değişti. Yeni hedef: gizli örgütün Ay üssü.',
+      canavar: 'İstasyonun ışıkları teker teker söndü. Geriye sadece bip sesi ve tok bir canavar kaldı.',
+      soytari: 'Soytarı atıldı ve hava kilidinden el sallayarak ayrıldı. Yerçekimsiz ortamda en komik çıkış.',
+    },
+  },
+
+  // ------------------------------------------------------------------
+  muze: {
+    rooms: ['Mısır salonu', 'Heykel galerisi', 'Mumya odası', 'Antik çağlar bölümü', 'Müze kafeteryası', 'Depo', 'Giriş holü', 'Hediyelik eşya dükkânı'],
+    items: ['mumya bandı', 'kırık vazo', 'antik para', 'eski harita', 'müze bileti', 'taş tablet'],
+    wander: [
+      'Müzenin bütün ışıkları gece yarısı bir kez titredi. Heykeller sanki yer değiştirmiş.',
+      'Mumya odasından bir öksürük sesi geliyor. Mumyalar öksürmez.',
+      'Kafeteryadaki makine "Çay hazır" diye bip bip öttü. Makine bozuktu.',
+      'Tablolardaki gözler seni takip ediyor. Hem de gerçekten.',
+    ],
+    firstNight: [
+      'Müzede ilk gece kimse kaybolmadı. Ama heykel galerisindeki heykellerin hepsi aynı yöne bakıyor.',
+      'İlk gece sakin geçti. Sadece mumya bir an gözlerini kırptı. Kimse emin değil.',
+    ],
+    victim: [
+      '{name} gece mumya odasına girdi ve çıkmadı. Odada artık bir mumya fazla.',
+      '{name} kayıp! Heykel galerisinde sadece bir ayakkabı ve yerinden oynamış bir heykel var.',
+      '{name} sabah giriş holüne inmedi. Camlı vitrinde "Antik Yeni Eser" yazan bir etiket var.',
+      '{name} ortadan kayboldu. Hediyelik eşya dükkânında bir çerçeve içinde gülümsüyor.',
+      '{name} depoya gitti ve dönmedi. Depodan hâlâ bir ses geliyor: "Kolonya kalmadı."',
+    ],
+    wounded: [
+      '{name} gece antik çağlar bölümünde bir şeyle karşılaştı! Kaçtı ama kolunda eski bir çizik var 🩹.',
+      '{name} sabah müze kafeteryasında bir masanın altında bulundu. Yaralı 🩹.',
+      '{name:in} ceketi yırtılmış, kendisi büyük bir vazonun içinde saklanmış. Yaralı 🩹.',
+    ],
+    saved: [
+      'Gece bir çığlık! Doktor yedek bir mumya bandıyla saldırganı sardı. Kurban gayet iyi.',
+      'Biri saldırıya uğradı ama Doktor "Dokunmayın, eser sayılır!" diye bağırarak araya girdi.',
+      'Heykel galerisinde bir boğuşma, sonra Doktor\'un "Müze içinde koşmak yasak!" sesi. Kimse ölmedi.',
+    ],
+    healed: ['{name:in} yarası iyileşti. Müzenin antik merhemi yine işe yaradı.'],
+    quiet: [
+      'Sakin bir gece geçti. Sadece biri vitrinde "pardon" dedi.',
+      'Kimse kaybolmadı. Ama hediyelik eşya dükkânındaki bütün tabletler yer değiştirmiş.',
+      'Sessiz bir gece. Güvenlik kamerası sadece bir yarasayı ve çok sessiz bir mumyayı kaydetti.',
+    ],
+    morning: [
+      'Heykel galerisindeki bütün heykeller bir gecede biraz daha yaklaşmış. Kimse hareket ettiğini kabul etmiyor.',
+      'Mısır salonundaki papirüs gece yeniden yazılmış. Yeni cümle: "Dikkat et, arkanda."',
+      'Müze rehberi "Bu eser sabahları ağlar." diyor. Kimse sormamıştı.',
+      'Giriş holündeki dev saat 25 kez çaldı. Müze bunu bile başaramaz.',
+      'Mumya odasının camında içeriden "Yemek var mı?" yazılmış.',
+      'Tablolardan birinde bir kişi eksik. Çerçeve boş, ama etiketi hâlâ duruyor.',
+      'Hediyelik eşya dükkânında biri her şeyi "Satılık Değil" diye yeniden etiketlemiş.',
+      'Müze kafeteryasında kahve makinesi tek başına çalışıyor ve herkese bir fincan kahve hazırlamış.',
+    ],
+    silence: [
+      '{name} bugün susturuldu! Ağzına bir mumya bandı sarılmış.' + SILENCE_SUFFIX,
+      '{name:in} üstüne "Sessiz olun" tabelası asılmış, kimse ona yaklaşamıyor.' + SILENCE_SUFFIX,
+    ],
+    winners: {
+      iyi: 'Hainler vitrine konuldu. Müze yeniden açıldı, bilet yarı fiyat!',
+      casus: 'Müze artık gizli örgütün arşivi. Bütün tarih yeniden yazılacak.',
+      canavar: 'Müzeye sabah ziyaretçiler geldi ve yeni bir eser gördü: "Tok Canavar, MÖ ?".',
+      soytari: 'Soytarı atıldı ve alkışlarla vitrine kaldırıldı. Müzenin en gülünç eseri oldu.',
     },
   },
 };
@@ -348,7 +589,69 @@ export const CHALLENGES = [
   'Masada saat yönünde herkes bir öncekinin söylediğini tek kelimeyle özetlesin.',
   'Bu tur herkes cümlesini soru ile bitirmeli, değil mi?',
   'İki kişi seçin: 30 saniyelik karşılıklı sorgu yapsınlar. Diğerleri sessiz izler.',
+  'Herkes sırayla "En çok kimden korkuyorum?" sorusunu cevaplasın. Gerekçe zorunlu.',
+  'Bu tur herkes sağındaki kişinin hareketlerini taklit ederek konuşsun.',
+  'Masadaki herkes gözlerini kapatıp 5 saniye sessiz kalsın. Sonra biri şüphelisini tek kelimeyle söylesin.',
+  'Konuşan kişi bir elini kalbinin üstünde tutmak zorunda. Kimin eli indi, o şüpheli (gayriresmî).',
+  'Bu turda kimse kimseye soru soramaz, sadece iddia eder. Soru soran bir yudum su içer.',
+  'Herkes dün geceyi bir korku filmi anlatıcısı gibi anlatsın. Ses tonu ağır olsun.',
+  'Bu tur herkes cümlelerinin sonuna "…ve bu çok şüpheli." eklemek zorunda.',
+  'Masadan iki kişi seçin: biri diğerinin masumiyetini 15 saniyede savunsun.',
+  'Bu tur herkes üç saniye boyunca en şüpheli kişiye dik dik bakacak. İlk gülen sorgulanır.',
+  'Herkes sırayla masadaki bir kişi hakkında tek bir olumlu cümle söylesin. Sonra aynı kişi hakkında bir şüphe.',
+  'Bu turda herkes bir hayvan gibi tek bir ses çıkarır, sonra normal konuşmaya devam eder.',
+  'Herkes masadaki başka birinin ismini söylemeden onu tarif etsin; diğerleri bulsun.',
+  'Bu turda bir kişi "bilirkişi" olur: diğerlerinin iddialarına sadece "doğru" ya da "uydurma" diyebilir.',
+  'Herkes yalnızca kafa sallayarak ya da başını iki yana sallayarak cevap versin. Konuşan 10 saniye susar.',
+  'Bu tur herkes en son dinlediği şarkıdan bir dize söyleyerek konuşmaya başlasın.',
 ];
+
+/** Gece başlamadan önce yapılan küçük ritüeller */
+export const RITUALS_NIGHT = [
+  'Herkes telefonunu masaya yüzüstü koysun, avuçlarını masaya bastırıp 3 saniye bekleyin.',
+  'Hep birlikte fısıltıyla "Gece çöktü" deyin, sonra gözlerinizi kapatın.',
+  'Herkes masaya üç kez usulca vursun. Sonra herkes sessiz.',
+  'Parmaklarınızla masada yağmur sesi çıkarın. 5 saniye sonra durun.',
+  'Herkes bir kez derin nefes alsın, nefesini versin ve gözlerini kapatsın.',
+  'Sırayla herkes yanındakine "iyi geceler" desin. Biri bunu yalan söylüyor.',
+  'Işıkları kısın (ya da gözlerinizi kapatın) ve 5 saniye boyunca kimse konuşmasın.',
+  'Herkes sağ elini kalbine koysun. Canavar bu sırada gizlice gülümsüyor olabilir.',
+];
+
+/** Oylamadan önce yapılan küçük ritüeller */
+export const RITUALS_VOTE = [
+  'Herkes en şüpheli bulduğu kişiyi parmağıyla göstersin. 3… 2… 1… ŞİMDİ! Sonra oy verin.',
+  'Herkes bir saniye boyunca şüphelisine bakıp başını yavaşça sallasın. Sonra oylama.',
+  'Herkes masaya yumruğunu koysun, sonra aynı anda açsın. Oylama başlıyor!',
+  'Bir kişi "Oylama zamanı!" desin, diğerleri "Kimse masum değil!" diye karşılık versin.',
+  'Herkes oy vermeden önce yanındakine bakıp şüpheli bir kaş kaldırsın.',
+  'Hep birlikte üç kez masaya vurun: tık, tık, tık. Sonra karar verin.',
+];
+
+/** Gece rastgele olaylar */
+export const EVENTS = {
+  blackout: {
+    emoji: '🔦',
+    title: 'Elektrik kesildi!',
+    text: 'Karanlıkta kimse bir şey göremedi. Bu sabah kimseye ipucu gelmeyecek ve Bekçi hiçbir şey fark etmeyecek.',
+  },
+  fullmoon: {
+    emoji: '🌕',
+    title: 'Dolunay',
+    text: 'Gökyüzü apaçık. Bu gece Dedektifin büyüteci yanılmaz.',
+  },
+  storm: {
+    emoji: '⛈️',
+    title: 'Şiddetli fırtına',
+    text: 'Kimse dışarı çıkamıyor. Bu gece hiçbir saldırı gerçekleşmeyecek.',
+  },
+  insomnia: {
+    emoji: '☕',
+    title: 'Uykusuzluk',
+    text: 'Herkes bütün gece kahve içti. Yarınki tartışma bir dakika daha uzun sürecek.',
+  },
+} as const;
+
 
 /** {A},{B},{C} = oyuncu adları, {yer} = senaryodan oda, {esya} = senaryodan eşya, {N} = sayı */
 export const CLUE_PAIR = [
@@ -404,6 +707,6 @@ export const CLUE_COUNT = [
 export const CLUE_COUNT_MEANING = 'Hayatta {N} karanlık taraf üyesi var (casus + canavar).';
 
 export const SNIFF_RESULT = {
-  strong: '{A} güçlü kokuyor: gizli bir gücü var (Casus, Dedektif ya da Doktor).',
+  strong: '{A} güçlü kokuyor: gizli bir gücü ya da gizli bir niyeti var.',
   plain: '{A} sade bir misafir gibi kokuyor. Lezzetli ama tehlikesiz.',
 };

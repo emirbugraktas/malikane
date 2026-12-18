@@ -280,6 +280,10 @@ const SPOOKY_EXTRAS: Record<ScenarioId, Sfx[]> = {
   otel: ['creak', 'howl', 'footsteps', 'whisper'],
   gemi: ['foghorn', 'creak', 'whisper', 'thunder'],
   kamp: ['owl', 'howl', 'footsteps', 'whisper'],
+  okul: ['bell', 'creak', 'footsteps', 'door', 'whisper'],
+  lunapark: ['creak', 'whisper', 'footsteps', 'howl'],
+  uzay: ['heartbeat', 'whisper', 'door', 'creak'],
+  muze: ['footsteps', 'creak', 'whisper', 'owl', 'door'],
 };
 
 /** level: 0 kapalı, ~0.3 gündüz, 1 gece */
@@ -349,6 +353,40 @@ export function startAmbient(scenario: ScenarioId, level: number) {
       bed('lowpass', 300, 0.03);
       every(900, () => {
         for (let i = 0; i < 3; i++) tone(a, { from: 4200, dur: 0.04, gain: 0.025, delay: i * 0.07, dest: master });
+      });
+      break;
+    case 'okul': // soğuk koridor + duvar saati tik takı
+      bed('bandpass', 700, 0.035, 0.1, 0.02);
+      every(1000, () => noise(a, { dur: 0.03, gain: 0.07, freq: 2500, dest: master }));
+      break;
+    case 'lunapark': { // bozuk müzik kutusu
+      const notes = [523, 659, 784, 659, 587, 698, 880, 698];
+      let n = 0;
+      bed('lowpass', 250, 0.02, 0.2, 0.01);
+      every(520, () => {
+        const f = notes[n++ % notes.length] * (Math.random() < 0.12 ? 0.94 : 1);
+        tone(a, { type: 'triangle', from: f, dur: 0.4, gain: 0.035, dest: master });
+      });
+      break;
+    }
+    case 'uzay': // jeneratör uğultusu + bip
+      {
+        const hum = a.createOscillator();
+        const hg = a.createGain();
+        hum.frequency.value = 70;
+        hg.gain.value = 0.04;
+        hum.connect(hg).connect(master);
+        hum.start();
+        sources.push(hum);
+      }
+      bed('lowpass', 150, 0.05, 0.08, 0.02);
+      every(4000, () => tone(a, { type: 'square', from: 1200, dur: 0.07, gain: 0.025, dest: master }));
+      break;
+    case 'muze': // geniş salon yankısı + damla
+      bed('lowpass', 350, 0.04, 0.07, 0.02);
+      every(2600, () => {
+        tone(a, { type: 'sine', from: 1400, to: 700, dur: 0.18, gain: 0.04, dest: master });
+        tone(a, { type: 'sine', from: 1400, to: 700, dur: 0.3, gain: 0.015, delay: 0.25, dest: master });
       });
       break;
   }

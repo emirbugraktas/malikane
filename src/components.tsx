@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { PublicPlayer, RoomView } from '../shared/types';
+import type { NightEvent, PublicPlayer, RoomView } from '../shared/types';
+import { socket } from './socket';
 import { ROLES } from '../shared/roles';
 import { play } from './sound';
 
@@ -95,5 +96,80 @@ export function GhostBanner() {
     <div className="ghost-banner">
       👻 Artık bir hayaletsin. Konuşamazsın ama geceleri bir ipucunu bozabilirsin.
     </div>
+  );
+}
+
+export function EventBanner({ event }: { event?: NightEvent }) {
+  if (!event) return null;
+  return (
+    <div className={`event-banner event-${event.id}`}>
+      <span className="event-emoji">{event.emoji}</span>
+      <div>
+        <b>{event.title}</b>
+        <p>{event.text}</p>
+      </div>
+    </div>
+  );
+}
+
+export function RitualBanner({ text, label }: { text?: string; label: string }) {
+  if (!text) return null;
+  return (
+    <div className="ritual-banner">
+      <small>🕯️ {label}</small>
+      <p>{text}</p>
+    </div>
+  );
+}
+
+export function Scoreboard({ players, showGain }: { players: PublicPlayer[]; showGain?: boolean }) {
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+  return (
+    <ol className="scoreboard">
+      {sorted.map((p, i) => (
+        <li key={p.id}>
+          <span className="sb-rank">{i === 0 && p.score > 0 ? '👑' : i + 1}</span>
+          <span className="sb-name">
+            {p.avatar} {p.name}
+          </span>
+          {showGain && !!p.gain && <span className="sb-gain">+{p.gain}</span>}
+          <span className="sb-score">{p.score}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Hayalet: Canavar kim? tahmini. Oyun sonunda doğruysa +2 puan */
+export function GhostGuess({ view }: { view: RoomView }) {
+  if (view.me.alive) return null;
+  const mine = view.me.role === 'canavar';
+  const targets = view.players.filter((p) => p.id !== view.me.id);
+  return (
+    <section className="card ghost-guess">
+      <b>🔮 Canavar kim sence?</b>
+      {mine ? (
+        <p className="muted small">Sen zaten Canavar'sın, tahmin yapamazsın. Ama kimse bilmiyor.</p>
+      ) : (
+        <>
+          <p className="muted small">Oyun sonunda doğruysa +2 puan. İstediğin zaman değiştirebilirsin.</p>
+          <div className="guess-row">
+            {targets.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`guess ${view.me.ghostGuess === p.id ? 'selected' : ''}`}
+                onClick={() => {
+                  play('whisper');
+                  socket.emit('guess', p.id);
+                }}
+              >
+                {p.avatar} {p.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

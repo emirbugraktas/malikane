@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { RoomView } from '../../shared/types';
-import { ROLES } from '../../shared/roles';
-import { GhostBanner, HoldReveal, PlayerChip, Timer } from '../components';
+import { ROLES, WINNER_TITLE } from '../../shared/roles';
+import { EventBanner, GhostBanner, GhostGuess, HoldReveal, PlayerChip, RitualBanner, Scoreboard, Timer } from '../components';
 import { socket } from '../socket';
 import { play, vibrate } from '../sound';
 
@@ -77,6 +77,8 @@ export function NightScreen({ view, seconds }: P) {
         <span>🌙 {view.round}. gece</span>
         <Timer seconds={seconds} />
       </div>
+      <EventBanner event={view.event} />
+      {!view.me.nightDone && <RitualBanner text={view.ritual} label="Gece ritüeli" />}
       {view.me.nightDone ? (
         <div className="night-wait">
           <p className="big">Gözlerini kapat…</p>
@@ -137,6 +139,8 @@ function MorningNews({ view }: { view: RoomView }) {
   const m = view.morning;
   if (!m) return null;
   return (
+    <>
+    <EventBanner event={view.event} />
     <section className={`card news ${m.victimId ? 'victim' : ''}`}>
       <p className="headline">{m.headline}</p>
       {m.victimId && (
@@ -153,6 +157,7 @@ function MorningNews({ view }: { view: RoomView }) {
       <p className="flavor">{m.flavor}</p>
       {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
     </section>
+    </>
   );
 }
 
@@ -160,7 +165,8 @@ function ClueReveal({ view }: { view: RoomView }) {
   const clue = view.me.clue;
   const det = view.me.detectiveResult;
   const sniff = view.me.sniffResult;
-  if (!clue && !det && !sniff) return null;
+  const watch = view.me.watchResult;
+  if (!clue && !det && !sniff && !watch) return null;
   return (
     <HoldReveal label="Gizli ipucunu gör">
       <div className="clue">
@@ -175,10 +181,11 @@ function ClueReveal({ view }: { view: RoomView }) {
           <p className="det">
             🔎 Büyüteç diyor ki: <b>{nameOf(view, det.targetId)}</b> → <b className={det.result === 'temiz' ? 'ok' : 'bad'}>{det.result}</b>
             <br />
-            <small>(Büyüteç {view.settings.difficulty === 'zor' ? "10'da 3" : "5'te 1"} ihtimalle yanılır.)</small>
+            <small>(Büyüteç {view.settings.difficulty === 'zor' ? "5'te 1" : "10'da 1"} ihtimalle yanılır.)</small>
           </p>
         )}
         {sniff && <p className="det">👃 Koklama sonucu: {sniff}</p>}
+        {watch && <p className="det">🏮 Fener nöbeti: {watch}</p>}
       </div>
     </HoldReveal>
   );
@@ -199,7 +206,10 @@ export function MorningScreen({ view, seconds }: P) {
           <ReadyButton view={view} label="Okudum, tartışmaya hazırım" />
         </>
       ) : (
-        <p className="center muted">Yaşayanlar ipuçlarını okuyor… ({view.readyCount}/{view.readyNeeded})</p>
+        <>
+          <p className="center muted">Yaşayanlar ipuçlarını okuyor… ({view.readyCount}/{view.readyNeeded})</p>
+          <GhostGuess view={view} />
+        </>
       )}
       <HostSkip view={view} label="Beklemeden tartışmaya geç" />
     </div>
@@ -224,6 +234,7 @@ export function DiscussionScreen({ view, seconds }: P) {
         </section>
       )}
       {view.me.alive && <ClueReveal view={view} />}
+      {!view.me.alive && <GhostGuess view={view} />}
       <section className="card">
         <div className="chips">
           {view.players.map((p) => (
@@ -235,6 +246,7 @@ export function DiscussionScreen({ view, seconds }: P) {
           ))}
         </div>
       </section>
+      <EventBanner event={view.event} />
       {isHostOf(view) && (
         <button className="btn block" onClick={() => socket.emit('endDiscussion')}>
           Oylamaya geç
@@ -258,6 +270,7 @@ export function VoteScreen({ view, seconds }: P) {
         <span>🗳️ Oylama</span>
         <Timer seconds={seconds} />
       </div>
+      <RitualBanner text={view.ritual} label="Oylama ritüeli" />
       <p className="center muted">
         Oy verenler: {view.votesIn}/{view.votesNeeded}
       </p>
@@ -280,6 +293,7 @@ export function VoteScreen({ view, seconds }: P) {
         <>
           <GhostBanner />
           <p className="center muted">Hayaletler oy veremez. Arkana yaslan ve izle.</p>
+          <GhostGuess view={view} />
         </>
       )}
       <HostSkip view={view} label="Oylamayı şimdi bitir" />
@@ -327,15 +341,21 @@ export function EndScreen({ view }: P) {
   const isHost = isHostOf(view);
   const myTeam = view.me.role ? ROLES[view.me.role].team : undefined;
   const won = myTeam === view.winner;
-  const title =
-    view.winner === 'iyi' ? 'Masumlar kazandı!' : view.winner === 'casus' ? 'Casuslar kazandı!' : 'Canavar kazandı!';
+  const title = view.winner ? WINNER_TITLE[view.winner] : '';
+  const endEmoji = { iyi: '🕯️', casus: '🕵️', canavar: '👹', soytari: '🤡' }[view.winner ?? 'iyi'];
+  const myGain = view.players.find((p) => p.id === view.me.id)?.gain ?? 0;
   return (
     <div className="screen">
       <section className={`card center end ${won ? 'won' : 'lost'}`}>
-        <div className="end-emoji">{view.winner === 'iyi' ? '🕯️' : view.winner === 'casus' ? '🕵️' : '👹'}</div>
+        <div className="end-emoji">{endEmoji}</div>
         <h1>{title}</h1>
         <p>{view.winnerText}</p>
         <p className="big">{won ? 'Sen de kazandın! 🎉' : 'Bu sefer olmadı. 💀'}</p>
+        {myGain > 0 && <p className="muted">Bu oyundan +{myGain} puan kazandın.</p>}
+      </section>
+      <section className="card">
+        <h3>Skor tablosu</h3>
+        <Scoreboard players={view.players} showGain />
       </section>
       <section className="card">
         <h3>Kim kimdi?</h3>

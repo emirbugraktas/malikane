@@ -21,7 +21,14 @@ npm start          # sunucu hem oyunu hem siteyi 3001'den sunar
 
 ## Oyun ayarları (lobide ev sahibi seçer)
 
-- **Senaryo:** Malikâne, Gece Treni, Kayak Oteli, Sisli Gemi, Yaz Kampı. Her birinin kendi olayları, ipucu mekânları ve ortam sesi var.
+- **Senaryo:** Malikâne, Gece Treni, Kayak Oteli, Sisli Gemi, Yaz Kampı, Hayalet Okul, Terk Edilmiş Lunapark, Uzay İstasyonu, Gece Müzesi. Her birinin kendi olayları, ipucu mekânları ve ortam sesi var.
+- **Roller:** Misafir, Casus, Canavar, Dedektif, Doktor; 6+ kişide Bekçi, 7+ kişide Soytarı (en az 3 oyla atılırsa tek başına kazanır).
+- **Gece olayları:** Rastgele elektrik kesintisi, dolunay, fırtına, uykusuzluk. Gece ve oylama öncesi küçük ritüeller.
+- **Puan:** Aynı odada oyunlar arası puan birikir (kazanan +3, hayatta kalan +1, Soytarı +5, doğru hayalet tahmini +2).
+- **Sesli anlatıcı:** Tarayıcının konuşma özelliği; varsayılan olarak sadece ev sahibinin telefonunda açık (🗣️ düğmesi).
+
+## Yayın notu (ücretsiz barındırma)
+Ön yüz Vercel'de, sunucu Render ücretsiz planda. Render 15 dk kullanılmazsa uyur; `.github/workflows/keepalive.yml` 10 dakikada bir `/health` adresine istek atarak uyanık tutar.
 - **Uzunluk:** Kısa (saldırı direkt öldürür) / Uzun (ilk gece güvenli, ilk saldırı yaralar). Varsayılan: Uzun.
 - **Zorluk:** Normal / Zor (belirsiz ipuçları, sık yanılan büyüteç). Varsayılan: Zor.
 

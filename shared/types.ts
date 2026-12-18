@@ -2,7 +2,7 @@
 import type { ScenarioId } from './scenarios';
 export type { ScenarioId };
 
-export type Role = 'misafir' | 'casus' | 'canavar' | 'dedektif' | 'doktor';
+export type Role = 'misafir' | 'casus' | 'canavar' | 'dedektif' | 'doktor' | 'bekci' | 'soytari';
 
 export type Phase =
   | 'lobby'
@@ -14,7 +14,7 @@ export type Phase =
   | 'voteResult'
   | 'ended';
 
-export type Winner = 'iyi' | 'casus' | 'canavar';
+export type Winner = 'iyi' | 'casus' | 'canavar' | 'soytari';
 
 export interface PublicPlayer {
   id: string;
@@ -28,9 +28,13 @@ export interface PublicPlayer {
   wounded: boolean;
   /** Ölen/atılan oyuncuların ve oyun sonunda herkesin rolü */
   revealedRole?: Role;
+  /** Bu odada biriken toplam puan */
+  score: number;
+  /** Sadece oyun sonunda: bu oyundan kazanılan puan */
+  gain?: number;
 }
 
-export type NightKind = 'kill' | 'sniff' | 'protect' | 'silence' | 'check' | 'ghost' | 'wander';
+export type NightKind = 'kill' | 'sniff' | 'protect' | 'silence' | 'check' | 'watch' | 'ghost' | 'wander';
 
 export interface NightPrompt {
   kind: NightKind;
@@ -63,6 +67,14 @@ export interface MorningInfo {
   silencedText?: string;
 }
 
+/** Bazı gecelere denk gelen rastgele olay */
+export interface NightEvent {
+  id: 'blackout' | 'fullmoon' | 'storm' | 'insomnia';
+  emoji: string;
+  title: string;
+  text: string;
+}
+
 export interface VoteResultInfo {
   eliminatedId?: string;
   tally: { targetId: string; count: number }[];
@@ -82,6 +94,10 @@ export interface PrivateView {
   detectiveResult?: { targetId: string; result: 'temiz' | 'şüpheli' };
   /** Canavarın ilk gece koklama sonucu */
   sniffResult?: string;
+  /** Bekçinin gece gözlemi */
+  watchResult?: string;
+  /** Hayaletin "Canavar kim?" tahmini */
+  ghostGuess?: string;
   myVote?: string;
   ready: boolean;
 }
@@ -109,6 +125,11 @@ export interface RoomView {
   serverNow: number;
   morning?: MorningInfo;
   challenge?: string;
+  /** Gece/oylama öncesi küçük ritüel */
+  ritual?: string;
+  event?: NightEvent;
+  /** Bu odada bitmiş oyun sayısı */
+  games: number;
   voteResult?: VoteResultInfo;
   winner?: Winner;
   winnerText?: string;

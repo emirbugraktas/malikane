@@ -3,7 +3,7 @@ import type { RoomView, Settings } from '../../shared/types';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../shared/types';
 import { ROLES, roleSetFor } from '../../shared/roles';
 import { SCENARIOS, scenarioMeta } from '../../shared/scenarios';
-import { PlayerChip } from '../components';
+import { PlayerChip, Scoreboard } from '../components';
 import { socket } from '../socket';
 import { play } from '../sound';
 import { Rules } from './Home';
@@ -99,6 +99,14 @@ export function Lobby({ view }: { view: RoomView }) {
         )}
       </section>
 
+      {view.games > 0 && (
+        <section className="card">
+          <h2>Skor tablosu</h2>
+          <p className="muted small">{view.games} oyun oynandı. Oda açık kaldıkça puanlar birikir.</p>
+          <Scoreboard players={view.players} />
+        </section>
+      )}
+
       <section className="card">
         <h2>Senaryo</h2>
         <div className="scenarios">
@@ -151,10 +159,10 @@ export function Lobby({ view }: { view: RoomView }) {
             disabled={!isHost}
             onChange={(e) => set({ discussionSec: Number(e.target.value) })}
           >
-            <option value={90}>1,5 dakika (hızlı)</option>
-            <option value={150}>2,5 dakika (önerilen)</option>
-            <option value={210}>3,5 dakika (uzun)</option>
-            <option value={300}>5 dakika (çok konuşkan grup)</option>
+            <option value={120}>2 dakika (hızlı)</option>
+            <option value={210}>3,5 dakika (önerilen)</option>
+            <option value={300}>5 dakika (uzun)</option>
+            <option value={420}>7 dakika (çok konuşkan grup)</option>
           </select>
         </label>
         {isHost ? (

@@ -50,7 +50,7 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
             if (v.me.alive) {
               if (!v.me.clue) reject(new Error('Yaşayan oyuncuya ipucu gelmedi'));
               // Doldurulmamış şablon kalmamalı
-              const texts = [v.me.clue?.flavor, v.me.clue?.meaning, v.morning?.headline, v.morning?.silencedText, v.morning?.healedText, v.me.sniffResult];
+              const texts = [v.me.clue?.flavor, v.me.clue?.meaning, v.morning?.headline, v.morning?.silencedText, v.morning?.healedText, v.me.sniffResult, v.me.watchResult, v.event?.text];
               for (const t of texts) if (t && /\{\w+(:\w+)?\}/.test(t)) reject(new Error(`Doldurulmamış şablon: ${t}`));
               if (process.env.SHOW && isHost) console.log(`  [${v.settings.scenario}] ${v.morning?.headline} | ${v.me.clue?.flavor} → ${v.me.clue?.meaning}`);
               once('m', () => s.emit('ready'));
@@ -65,8 +65,11 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
                 const t = v.players.filter((p) => p.alive && p.id !== v.me.id);
                 s.emit('vote', Math.random() < 0.15 ? 'skip' : pick(t).id);
               });
-            } else if (isHost) {
-              // Ev sahibi hayaletse, oylamanın bitmesini zamanlayıcı yerine kendisi ilerletmesin; yaşayanlar oy verir
+            } else if (v.me.role !== 'canavar') {
+              once('g', () => {
+                const t = v.players.filter((p) => p.id !== v.me.id);
+                s.emit('guess', pick(t).id);
+              });
             }
             break;
           case 'voteResult':
@@ -75,6 +78,8 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
           case 'ended':
             once('e', () => {
               clearTimeout(timeout);
+              if (!v.players.every((p) => typeof p.score === 'number')) reject(new Error('Skor eksik'));
+              if (process.env.SHOW && isHost) console.log('  skorlar:', v.players.map((p) => `${p.name}:${p.score}(+${p.gain})`).join(' '));
               resolve({ winner: v.winner!, rounds: v.round });
             });
             break;
@@ -95,7 +100,7 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
         const r = await ask(s, 'join', { code: res.code, name: `Bot${i}`, avatar: '🤖' });
         if (!r.ok) return reject(new Error(r.error));
       }
-      const scenarios = ['malikane', 'tren', 'otel', 'gemi', 'kamp'];
+      const scenarios = ['malikane', 'tren', 'otel', 'gemi', 'kamp', 'okul', 'lunapark', 'uzay', 'muze'];
       host.emit('settings', {
         length: process.env.LEN ?? 'uzun',
         difficulty: process.env.DIFF ?? 'zor',

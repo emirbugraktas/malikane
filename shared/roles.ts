@@ -3,7 +3,7 @@ import type { Role, Winner } from './types';
 export interface RoleInfo {
   name: string;
   emoji: string;
-  team: 'iyi' | 'casus' | 'canavar';
+  team: 'iyi' | 'casus' | 'canavar' | 'soytari';
   short: string;
   description: string;
 }
@@ -39,7 +39,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'iyi',
     short: 'Büyüteci elinde, kafası karışık',
     description:
-      'Her gece bir kişiyi incelersin: "temiz" ya da "şüpheli" sonucu alırsın. Dikkat: büyütecin bazen yanılır (normalde 5\'te 1, zor modda 10\'da 3). Masumlarla birlikte kazanırsın.',
+      'Her gece bir kişiyi incelersin: "temiz" ya da "şüpheli" sonucu alırsın. Dikkat: büyütecin bazen yanılır (normalde 10\'da 1, zor modda 5\'te 1). Masumlarla birlikte kazanırsın.',
   },
   doktor: {
     name: 'Doktor',
@@ -47,7 +47,23 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'iyi',
     short: 'Elinde çorba, cebinde yara bandı',
     description:
-      'Her gece bir kişiyi (kendin dahil) korursun; Canavar onu yakalayamaz. Koruduğun kişi yaralıysa iyileşir. Aynı kişiyi iki gece üst üste koruyamazsın. Masumlarla birlikte kazanırsın.',
+      'Her gece bir kişiyi (kendin dahil) korursun; Canavar onu yakalayamaz. Koruduğun kişi yaralıysa iyileşir. Masumlarla birlikte kazanırsın.',
+  },
+  bekci: {
+    name: 'Bekçi',
+    emoji: '🏮',
+    team: 'iyi',
+    short: 'Fenerli, meraklı, uykusuz',
+    description:
+      'Her gece birinin kapısını gözlersin. Sabah o kişiye gece kimlerin uğradığını öğrenirsin (zor modda iki isim verilir: biri gerçek, biri tuzak). Dikkat: ziyaretçi her zaman kötü biri olmaz, Doktor ve Dedektif de gezer. Masumlarla birlikte kazanırsın.',
+  },
+  soytari: {
+    name: 'Soytarı',
+    emoji: '🤡',
+    team: 'soytari',
+    short: 'Herkesin kendisinden şüphelenmesini ister',
+    description:
+      'Tek hedefin en az 3 oyla malikâneden atılmak! Öyle atılırsan oyunu tek başına kazanırsın ve herkesin canı sıkılır. Ama çok bariz davranırsan kimse oy vermez. Dikkat çek ama fazla değil. Ölürsen (saldırıyla) bir şey kazanmazsın.',
   },
 };
 
@@ -55,6 +71,7 @@ export const WINNER_TITLE: Record<Winner, string> = {
   iyi: 'Masumlar kazandı!',
   casus: 'Casuslar kazandı!',
   canavar: 'Canavar kazandı!',
+  soytari: 'Soytarı kazandı! Herkes kandırıldı.',
 };
 
 /** Canavar, hayatta bu kadar (veya daha az) kişi kaldığında tek başına kazanır */
@@ -68,8 +85,11 @@ export function isBad(role: Role | null | undefined): boolean {
 
 /** Oyuncu sayısına göre rol dağılımı */
 export function roleSetFor(count: number): Role[] {
-  // 4 kişide Casus yok: tek kötü Canavar. 8 kişide ikinci Casus gelir.
-  const base: Role[] = count <= 4 ? ['canavar', 'dedektif', 'doktor'] : ['casus', 'canavar', 'dedektif', 'doktor'];
+  // 4: tek kötü Canavar. 5: Casus gelir. 6: Bekçi. 7: Soytarı. 8: ikinci Casus.
+  const base: Role[] = ['canavar', 'dedektif', 'doktor'];
+  if (count >= 5) base.push('casus');
+  if (count >= 6) base.push('bekci');
+  if (count >= 7) base.push('soytari');
   if (count >= 8) base.push('casus');
   while (base.length < count) base.push('misafir');
   return base;

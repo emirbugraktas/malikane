@@ -798,3 +798,102 @@ select:focus {
     transition: none !important;
   }
 }
+
+/* ---------- olay / ritüel / skor ---------- */
+.event-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--candle);
+  background: #2a2016;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.event-banner p {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.event-emoji {
+  font-size: 1.8rem;
+}
+.event-storm {
+  border-color: #6f8fd6;
+  background: #161d2e;
+}
+.event-blackout {
+  border-color: #888;
+  background: #15151a;
+}
+.event-fullmoon {
+  border-color: #e9e4b5;
+  background: #26241a;
+}
+.ritual-banner {
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.ritual-banner small {
+  color: var(--candle);
+}
+.ritual-banner p {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+}
+.scoreboard {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.scoreboard li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.sb-rank {
+  width: 1.6rem;
+  text-align: center;
+  color: var(--muted);
+}
+.sb-name {
+  flex: 1;
+}
+.sb-gain {
+  color: #7fd6a2;
+  font-size: 0.85rem;
+}
+.sb-score {
+  font-weight: 700;
+  min-width: 1.6rem;
+  text-align: right;
+}
+.ghost-guess {
+  border-color: var(--ghost);
+}
+.guess-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.guess {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: inherit;
+  cursor: pointer;
+}
+.guess.selected {
+  border-color: var(--ghost);
+  background: #12302c;
+}

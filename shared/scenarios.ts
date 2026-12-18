@@ -1,5 +1,5 @@
 // Senaryoların istemcide de gösterilen kısa bilgileri.
-export type ScenarioId = 'malikane' | 'tren' | 'otel' | 'gemi' | 'kamp';
+export type ScenarioId = 'malikane' | 'tren' | 'otel' | 'gemi' | 'kamp' | 'okul' | 'lunapark' | 'uzay' | 'muze';
 
 export interface ScenarioMeta {
   id: ScenarioId;
@@ -44,6 +44,34 @@ export const SCENARIOS: ScenarioMeta[] = [
     emoji: '🏕️',
     tagline: 'Göl kenarı, kamp ateşi, kayıp lider',
     intro: 'Göl kenarındaki izci kampında kamp lideri ortadan kayboldu. Telefonlar çekmiyor, ormandan sesler geliyor.',
+  },
+  {
+    id: 'okul',
+    name: 'Hayalet Okul',
+    emoji: '🏫',
+    tagline: 'Gece nöbeti, bozuk zil, kayıp ödev',
+    intro: 'Karne gecesi okulda nöbet tutuyorsunuz. Zil kendi kendine çalıyor, tahtada kimsenin yazmadığı bir ödev var.',
+  },
+  {
+    id: 'lunapark',
+    name: 'Terk Edilmiş Lunapark',
+    emoji: '🎡',
+    tagline: 'Paslı dönme dolap, gülen palyaço',
+    intro: 'Yıllardır kapalı lunaparkta kaldınız. Dönme dolap kendi kendine dönüyor, hoparlörden kahkaha geliyor.',
+  },
+  {
+    id: 'uzay',
+    name: 'Uzay İstasyonu',
+    emoji: '🚀',
+    tagline: 'Yörüngede, oksijen az, sinyal yok',
+    intro: 'Yer ile bağlantı koptu. İstasyonun bilgisayarı "mürettebattan biri mürettebat değil" diye bip bip ötüyor.',
+  },
+  {
+    id: 'muze',
+    name: 'Gece Müzesi',
+    emoji: '🏛️',
+    tagline: 'Kapanış saati, hareket eden heykeller',
+    intro: 'Müze kapandı ama siz içeride kaldınız. Heykeller sabah bıraktığınız yerde değil, mumyanın da gözü açık.',
   },
 ];
 
