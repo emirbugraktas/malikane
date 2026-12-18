@@ -166,17 +166,19 @@ export function App() {
   // Koyu ve gergin ton: rol + gece. Diğer her şey açık ve komik ton.
   const dark = !!view && (view.phase === 'night' || view.phase === 'role');
   const night = view?.phase === 'night';
+  // Giriş ve lobi: klasik mum ışığı paleti
+  const classic = !view || view.phase === 'lobby';
 
   // Tema değişkenleri <html> üzerinden gelir (sayfa arka planı dahil)
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.tone = !view ? 'classic' : dark ? 'night' : 'day';
+    root.dataset.tone = classic ? 'classic' : dark ? 'night' : 'day';
     root.dataset.scenario = scenario;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark || !view ? '#0d0a12' : '#fff0d2');
-  }, [dark, scenario, view]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark || classic ? '#0d0a12' : '#fff0d2');
+  }, [dark, classic, scenario]);
 
   return (
-    <div className={`app ${!view ? 'is-classic' : dark ? 'is-night' : 'is-day'} ${night ? 'is-deep-night' : ''}`} onPointerDown={unlockAudio}>
+    <div className={`app ${classic ? 'is-classic' : dark ? 'is-night' : 'is-day'} ${night ? 'is-deep-night' : ''}`} onPointerDown={unlockAudio}>
       <div className="atmos" aria-hidden />
       {inRoom && (
         <header className="topbar">

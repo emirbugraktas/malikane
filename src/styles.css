@@ -94,6 +94,7 @@ select {
   margin: 0 auto;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   transition: background 0.9s ease;
+  overflow-x: clip;
 }
 /* gün: krem zemin, puantiye, üstte senaryo rengi */
 .app.is-day {
@@ -560,12 +561,13 @@ select:focus {
 
 .avatars {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
 }
 .avatar {
   aspect-ratio: 1;
-  font-size: 1.4rem;
+  min-width: 0;
+  font-size: clamp(1rem, 5.2vw, 1.4rem);
   background: var(--bg);
   border: var(--border-w) solid var(--line);
   border-radius: 12px;
