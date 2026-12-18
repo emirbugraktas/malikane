@@ -78,7 +78,7 @@ export function Lobby({ view }: { view: RoomView }) {
 
       <section className="card">
         <h2>
-          Oyuncular <span className="muted">({n}/{MAX_PLAYERS})</span>
+          Kim gelmiş? <span className="muted">({n}/{MAX_PLAYERS})</span>
         </h2>
         <div className="chips">
           {view.players.map((p) => (
@@ -120,14 +120,23 @@ export function Lobby({ view }: { view: RoomView }) {
             >
               <span className="scenario-emoji">{sc.emoji}</span>
               <b>{sc.name}</b>
-              <small>{sc.tagline}</small>
             </button>
           ))}
         </div>
+        <p className="scenario-tag">
+          {meta.emoji} {meta.tagline}
+        </p>
         <p className="scenario-intro">{meta.intro}</p>
       </section>
 
-      <section className="card">
+      <details className="card settings">
+        <summary>
+          ⚙️ Oyun ayarları
+          <small>
+            {s.length === 'uzun' ? 'Uzun' : 'Kısa'} · {s.difficulty === 'zor' ? 'Zor' : 'Normal'} ·{' '}
+            {Math.round((s.discussionSec / 60) * 10) / 10} dk tartışma
+          </small>
+        </summary>
         <div className="field">
           <span>Oyun uzunluğu</span>
           <Segmented
@@ -165,14 +174,18 @@ export function Lobby({ view }: { view: RoomView }) {
             <option value={420}>7 dakika (çok konuşkan grup)</option>
           </select>
         </label>
+        {!isHost && <p className="center muted small">Ayarları ev sahibi seçer.</p>}
+      </details>
+
+      <div className="start-bar">
         {isHost ? (
           <button className="btn primary block" disabled={n < MIN_PLAYERS} onClick={() => socket.emit('start')}>
-            Oyunu başlat
+            {n < MIN_PLAYERS ? `${MIN_PLAYERS - n} kişi daha lazım` : 'Oyunu başlat 🕯️'}
           </button>
         ) : (
-          <p className="center muted">Ayarları ev sahibi seçiyor. Oyunun başlatılması bekleniyor…</p>
+          <p className="center muted">Ev sahibinin oyunu başlatması bekleniyor…</p>
         )}
-      </section>
+      </div>
 
       <details className="details">
         <summary>Nasıl oynanır?</summary>

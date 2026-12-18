@@ -1,7 +1,19 @@
 import { useEffect } from 'react';
 import type { RoomView } from '../../shared/types';
 import { ROLES, WINNER_TITLE } from '../../shared/roles';
-import { EventBanner, GhostBanner, GhostGuess, HoldReveal, PlayerChip, RitualBanner, Scoreboard, Timer } from '../components';
+import {
+  Confetti,
+  EventBanner,
+  GhostBanner,
+  GhostGuess,
+  HoldReveal,
+  PlayerChip,
+  RitualBanner,
+  Scoreboard,
+  Timer,
+  Typewriter,
+  VoteDots,
+} from '../components';
 import { socket } from '../socket';
 import { play, vibrate } from '../sound';
 
@@ -40,11 +52,11 @@ export function RoleScreen({ view }: P) {
   const mates = view.me.teammateIds.map((id) => nameOf(view, id));
   return (
     <div className="screen">
-      <h2 className="center">Rolün hazır</h2>
-      <p className="center muted">Telefonunu kimse görmesin. Kartı açmak için basılı tut.</p>
+      <h2 className="center">Rolün hazır… 🤫</h2>
+      <p className="center muted">Telefonunu kimse görmesin. Kartı çevirmek için basılı tut.</p>
       <HoldReveal label="Rol kartını gör">
         {role && (
-          <div className={`role-card team-${role.team}`}>
+          <div className={`role-card team-${role.team}`} data-role={view.me.role}>
             <div className="role-emoji">{role.emoji}</div>
             <div className="role-name">{role.name}</div>
             <div className="role-short">{role.short}</div>
@@ -72,7 +84,6 @@ export function NightScreen({ view, seconds }: P) {
   }, [waiting]);
   return (
     <div className="screen night">
-      <div className="night-sky" aria-hidden />
       <div className="phase-title">
         <span>🌙 {view.round}. gece</span>
         <Timer seconds={seconds} />
@@ -109,22 +120,28 @@ export function NightScreen({ view, seconds }: P) {
 function ChoiceList({ view }: { view: RoomView }) {
   const prompt = view.me.nightPrompt;
   if (!prompt) return null;
+  const byId = new Map(view.players.map((p) => [p.id, p]));
+  const rooms = prompt.kind === 'wander';
   const choose = (id: string) => {
     vibrate(30);
     play(prompt.kind === 'ghost' ? 'whisper' : prompt.kind === 'kill' || prompt.kind === 'sniff' ? 'heartbeat' : 'click');
     socket.emit('night', id);
   };
   return (
-    <div className={`choices ${view.me.nightDone ? 'compact' : ''}`}>
-      {prompt.options.map((o) => (
-        <button
-          key={o.id}
-          className={`choice ${prompt.chosen === o.id ? 'selected' : ''}`}
-          onClick={() => choose(o.id)}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div className={`choices ${rooms ? 'rooms' : ''} ${view.me.nightDone ? 'compact' : ''}`} data-kind={prompt.kind}>
+      {prompt.options.map((o) => {
+        const pl = byId.get(o.id);
+        return (
+          <button
+            key={o.id}
+            className={`choice ${pl ? 'choice-player' : ''} ${prompt.chosen === o.id ? 'selected' : ''}`}
+            onClick={() => choose(o.id)}
+          >
+            {pl && <span className="choice-avatar">{pl.avatar}</span>}
+            <span className="choice-label">{o.label}</span>
+          </button>
+        );
+      })}
       {prompt.allowPass && (
         <button className={`choice pass ${prompt.chosen === 'skip' ? 'selected' : ''}`} onClick={() => choose('skip')}>
           Pas geç
@@ -135,28 +152,59 @@ function ChoiceList({ view }: { view: RoomView }) {
 }
 
 // ---------------- Sabah ----------------
+/** Haberin kahramanları: avatarlı küçük sahne */
+function NewsHeroes({ view }: { view: RoomView }) {
+  const m = view.morning;
+  if (!m) return null;
+  const pl = (id?: string) => view.players.find((p) => p.id === id);
+  const heroes: { id: string; mode: 'ghost' | 'hurt' | 'heal' | 'mute'; label: string }[] = [];
+  if (m.victimId) heroes.push({ id: m.victimId, mode: 'ghost', label: 'kayıp' });
+  if (m.woundedId) heroes.push({ id: m.woundedId, mode: 'hurt', label: 'yaralı' });
+  if (m.healedId) heroes.push({ id: m.healedId, mode: 'heal', label: 'iyileşti' });
+  if (m.silencedId) heroes.push({ id: m.silencedId, mode: 'mute', label: 'susturuldu' });
+  if (!heroes.length) return null;
+  return (
+    <div className="heroes">
+      {heroes.map((h) => (
+        <div key={h.mode + h.id} className={`hero-token hero-${h.mode}`}>
+          <div className="hero-face">
+            <span className="hero-avatar">{pl(h.id)?.avatar}</span>
+            <span className="hero-badge">{{ ghost: '👻', hurt: '🩹', heal: '✨', mute: '🤐' }[h.mode]}</span>
+          </div>
+          <b>{pl(h.id)?.name}</b>
+          <small>{h.label}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function MorningNews({ view }: { view: RoomView }) {
   const m = view.morning;
   if (!m) return null;
   return (
     <>
-    <EventBanner event={view.event} />
-    <section className={`card news ${m.victimId ? 'victim' : ''}`}>
-      <p className="headline">{m.headline}</p>
-      {m.victimId && (
-        <p className="muted">
-          {nameOf(view, m.victimId)} bir{' '}
-          {(() => {
-            const r = view.players.find((p) => p.id === m.victimId)?.revealedRole;
-            return r ? `${ROLES[r].emoji} ${ROLES[r].name}` : '???';
-          })()}{' '}
-          idi.
+      <EventBanner event={view.event} />
+      <section className={`card news ${m.victimId ? 'victim' : ''}`}>
+        <div className="paper-tag">📰 SABAH POSTASI</div>
+        <p className="headline">
+          <Typewriter text={m.headline} />
         </p>
-      )}
-      {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
-      <p className="flavor">{m.flavor}</p>
-      {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
-    </section>
+        <NewsHeroes view={view} />
+        {m.victimId && (
+          <p className="muted">
+            {nameOf(view, m.victimId)} bir{' '}
+            {(() => {
+              const r = view.players.find((p) => p.id === m.victimId)?.revealedRole;
+              return r ? `${ROLES[r].emoji} ${ROLES[r].name}` : '???';
+            })()}{' '}
+            idi.
+          </p>
+        )}
+        {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
+        <p className="flavor">{m.flavor}</p>
+        {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
+      </section>
     </>
   );
 }
@@ -222,7 +270,7 @@ export function DiscussionScreen({ view, seconds }: P) {
   return (
     <div className="screen">
       <div className="phase-title">
-        <span>🗣️ Tartışma</span>
+        <span>🗣️ Dedikodu saati</span>
       </div>
       <Timer seconds={seconds} big />
       {silenced && <div className="silenced-big">🤐 SUSTURULDUN<br /><small>Bu tur konuşamazsın. Mimik serbest.</small></div>}
@@ -267,21 +315,26 @@ export function VoteScreen({ view, seconds }: P) {
   return (
     <div className="screen">
       <div className="phase-title">
-        <span>🗳️ Oylama</span>
+        <span>🗳️ Suçlu kim? Oylama!</span>
         <Timer seconds={seconds} />
       </div>
       <RitualBanner text={view.ritual} label="Oylama ritüeli" />
-      <p className="center muted">
-        Oy verenler: {view.votesIn}/{view.votesNeeded}
-      </p>
+      <VoteDots done={view.votesIn} total={view.votesNeeded} />
       {view.me.alive ? (
         <>
-          <p className="center">Kim malikâneden atılsın? Oyunu değiştirebilirsin.</p>
-          <div className="choices">
+          <p className="center">Parmaklar hazır! Kim malikâneden atılsın? (Fikrini değiştirebilirsin.)</p>
+          <div className="choices" data-kind="vote">
             {targets.map((p) => (
-              <button key={p.id} className={`choice ${view.me.myVote === p.id ? 'selected' : ''}`} onClick={() => vote(p.id)}>
-                <span className="chip-avatar">{p.avatar}</span> {p.name}
-                {p.wounded && ' 🩹'}
+              <button
+                key={p.id}
+                className={`choice choice-player ${view.me.myVote === p.id ? 'selected' : ''}`}
+                onClick={() => vote(p.id)}
+              >
+                <span className="choice-avatar">{p.avatar}</span>
+                <span className="choice-label">
+                  {p.name}
+                  {p.wounded && ' 🩹'}
+                </span>
               </button>
             ))}
             <button className={`choice pass ${view.me.myVote === 'skip' ? 'selected' : ''}`} onClick={() => vote('skip')}>
@@ -313,10 +366,17 @@ export function VoteResultScreen({ view }: P) {
       </section>
       <section className="card">
         <h3>Oylar</h3>
-        {r.tally.map((t) => (
-          <Bar key={t.targetId} label={nameOf(view, t.targetId)} value={t.count} max={max} />
+        {r.tally.map((t, i) => (
+          <Bar
+            key={t.targetId}
+            i={i}
+            label={`${view.players.find((p) => p.id === t.targetId)?.avatar ?? ''} ${nameOf(view, t.targetId)}`}
+            value={t.count}
+            max={max}
+            hot={t.targetId === r.eliminatedId}
+          />
         ))}
-        {r.skipCount > 0 && <Bar label="Kimse" value={r.skipCount} max={max} />}
+        {r.skipCount > 0 && <Bar i={r.tally.length} label="🤷 Kimse" value={r.skipCount} max={max} />}
         {r.tally.length === 0 && r.skipCount === 0 && <p className="muted">Hiç oy yok.</p>}
       </section>
       <p className="center muted">Gece yaklaşıyor…</p>
@@ -324,9 +384,9 @@ export function VoteResultScreen({ view }: P) {
   );
 }
 
-function Bar({ label, value, max }: { label: string; value: number; max: number }) {
+function Bar({ label, value, max, i = 0, hot }: { label: string; value: number; max: number; i?: number; hot?: boolean }) {
   return (
-    <div className="bar-row">
+    <div className={`bar-row ${hot ? 'hot' : ''}`} style={{ ['--i' as string]: i }}>
       <span className="bar-label">{label}</span>
       <span className="bar">
         <span style={{ width: `${(value / max) * 100}%` }} />
@@ -346,6 +406,7 @@ export function EndScreen({ view }: P) {
   const myGain = view.players.find((p) => p.id === view.me.id)?.gain ?? 0;
   return (
     <div className="screen">
+      {won && <Confetti />}
       <section className={`card center end ${won ? 'won' : 'lost'}`}>
         <div className="end-emoji">{endEmoji}</div>
         <h1>{title}</h1>
