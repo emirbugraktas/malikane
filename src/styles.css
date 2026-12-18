@@ -32,7 +32,8 @@
   color-scheme: light;
 }
 
-:root[data-tone='night'] {
+:root[data-tone='night'],
+:root[data-tone='classic'] {
   --bg: #0d0a12;
   --bg-2: #161020;
   --card: #1c1528;
@@ -363,7 +364,8 @@ p {
   cursor: pointer;
   box-shadow: 0 2px 0 var(--line);
 }
-:root[data-tone='night'] .icon-btn {
+:root[data-tone='night'] .icon-btn,
+:root[data-tone='classic'] .icon-btn {
   box-shadow: none;
 }
 .icon-btn:active {
@@ -394,7 +396,8 @@ p {
   flex-direction: column;
   gap: 10px;
 }
-:root[data-tone='night'] .card {
+:root[data-tone='night'] .card,
+:root[data-tone='classic'] .card {
   background: linear-gradient(180deg, var(--card) 0%, var(--bg-2) 100%);
 }
 .card.center {
@@ -443,14 +446,16 @@ select:focus {
   touch-action: manipulation;
   user-select: none;
 }
-:root[data-tone='night'] .btn {
+:root[data-tone='night'] .btn,
+:root[data-tone='classic'] .btn {
   box-shadow: none;
 }
 .btn:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--line);
 }
-:root[data-tone='night'] .btn:active:not(:disabled) {
+:root[data-tone='night'] .btn:active:not(:disabled),
+:root[data-tone='classic'] .btn:active:not(:disabled) {
   transform: scale(0.98);
   box-shadow: none;
 }
@@ -462,7 +467,8 @@ select:focus {
   background: var(--accent);
   color: #2a1606;
 }
-:root[data-tone='night'] .btn.primary {
+:root[data-tone='night'] .btn.primary,
+:root[data-tone='classic'] .btn.primary {
   box-shadow: 0 6px 28px -10px var(--accent);
   border-color: color-mix(in srgb, var(--accent) 60%, white);
 }
@@ -668,7 +674,8 @@ select:focus {
   border: 2px solid var(--line);
   flex: none;
 }
-:root[data-tone='night'] .chip-avatar {
+:root[data-tone='night'] .chip-avatar,
+:root[data-tone='classic'] .chip-avatar {
   background: rgba(255, 255, 255, 0.06);
   border-width: 1px;
 }
@@ -702,7 +709,8 @@ select:focus {
   color: #b0243c;
   background: #ffd6dd;
 }
-:root[data-tone='night'] .tag.wound {
+:root[data-tone='night'] .tag.wound,
+:root[data-tone='classic'] .tag.wound {
   color: #ffb3c0;
   background: #3a1a22;
 }
@@ -742,7 +750,8 @@ select:focus {
   transform: scale(1.05) rotate(-1.5deg);
   box-shadow: 3px 3px 0 var(--line);
 }
-:root[data-tone='night'] .scenario.selected {
+:root[data-tone='night'] .scenario.selected,
+:root[data-tone='classic'] .scenario.selected {
   box-shadow: 0 0 0 2px var(--accent) inset;
 }
 .scenario:disabled {
@@ -1071,12 +1080,14 @@ select:focus {
   box-shadow: 3px 3px 0 var(--line);
 }
 /* gece: karanlık kartlar, seçilince parlar; saldırıda kırmızı */
-:root[data-tone='night'] .choice {
+:root[data-tone='night'] .choice,
+:root[data-tone='classic'] .choice {
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(2px);
 }
-:root[data-tone='night'] .choice.selected {
+:root[data-tone='night'] .choice.selected,
+:root[data-tone='classic'] .choice.selected {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   border-color: var(--accent);
@@ -1086,7 +1097,9 @@ select:focus {
   animation: glow 2.2s ease-in-out infinite;
 }
 :root[data-tone='night'] .choices[data-kind='kill'] .choice.selected,
-:root[data-tone='night'] .choices[data-kind='sniff'] .choice.selected {
+:root[data-tone='classic'] .choices[data-kind='kill'] .choice.selected,
+:root[data-tone='night'] .choices[data-kind='sniff'] .choice.selected,
+:root[data-tone='classic'] .choices[data-kind='sniff'] .choice.selected {
   background: rgba(255, 60, 90, 0.2);
   border-color: var(--blood);
   box-shadow:
@@ -1273,7 +1286,8 @@ select:focus {
   border-color: var(--line);
   transform: rotate(-0.6deg);
 }
-:root[data-tone='night'] .challenge {
+:root[data-tone='night'] .challenge,
+:root[data-tone='classic'] .challenge {
   border-color: var(--accent);
 }
 .challenge p {
@@ -1307,7 +1321,8 @@ select:focus {
   font-size: 0.9rem;
   font-weight: 600;
 }
-:root[data-tone='night'] .ghost-banner {
+:root[data-tone='night'] .ghost-banner,
+:root[data-tone='classic'] .ghost-banner {
   background: #12302c;
   color: var(--ghost);
 }
@@ -1474,7 +1489,8 @@ select:focus {
   padding: 10px 12px;
   box-shadow: var(--shadow);
 }
-:root[data-tone='night'] .event-banner {
+:root[data-tone='night'] .event-banner,
+:root[data-tone='classic'] .event-banner {
   background: #2a2016;
   border-color: var(--accent);
 }
@@ -1486,15 +1502,18 @@ select:focus {
 .event-emoji {
   font-size: 2rem;
 }
-:root[data-tone='night'] .event-storm {
+:root[data-tone='night'] .event-storm,
+:root[data-tone='classic'] .event-storm {
   border-color: #6f8fd6;
   background: #161d2e;
 }
-:root[data-tone='night'] .event-blackout {
+:root[data-tone='night'] .event-blackout,
+:root[data-tone='classic'] .event-blackout {
   border-color: #888;
   background: #15151a;
 }
-:root[data-tone='night'] .event-fullmoon {
+:root[data-tone='night'] .event-fullmoon,
+:root[data-tone='classic'] .event-fullmoon {
   border-color: #e9e4b5;
   background: #26241a;
 }
@@ -1508,7 +1527,8 @@ select:focus {
   color: var(--muted);
   font-weight: 700;
 }
-:root[data-tone='night'] .ritual-banner small {
+:root[data-tone='night'] .ritual-banner small,
+:root[data-tone='classic'] .ritual-banner small {
   color: var(--accent);
 }
 .ritual-banner p {
@@ -1589,4 +1609,63 @@ select:focus {
   .confetti {
     display: none;
   }
+}
+
+
+/* ---------- giriş ekranı: klasik mum ışığı paleti ---------- */
+:root[data-tone='classic'] {
+  --accent: #f0a64a;
+  --accent-soft: #3a2a1c;
+  --title: #f2d49b;
+  --head: var(--display);
+}
+.app.is-classic {
+  background:
+    radial-gradient(120% 60% at 50% -10%, #2b1d3f 0%, transparent 60%),
+    radial-gradient(80% 40% at 50% 110%, #2a1712 0%, transparent 70%),
+    var(--bg);
+}
+.is-classic .screen {
+  animation: fade-in 0.45s ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.is-classic .hero h1 {
+  font-family: var(--display);
+  font-weight: 600;
+  color: #f2d49b;
+  text-shadow: 0 0 24px rgba(240, 166, 74, 0.35);
+  transform: none;
+}
+.is-classic .moon {
+  background: #f2d49b;
+  border: none;
+  box-shadow:
+    inset -14px -6px 0 0 #c9a96d,
+    0 0 40px rgba(242, 212, 155, 0.4);
+}
+.is-classic .moon::before,
+.is-classic .moon::after {
+  content: none;
+}
+.is-classic .subtitle {
+  font-weight: 400;
+}
+.is-classic .avatar.selected {
+  background: #2d2130;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent) inset;
+  transform: none;
+}
+.is-classic .btn.primary {
+  background: linear-gradient(180deg, #f4b562, var(--accent));
+  border-color: #f7c27f;
+  box-shadow: 0 6px 24px -10px var(--accent);
+}
+.is-classic .link {
+  color: #f2d49b;
 }

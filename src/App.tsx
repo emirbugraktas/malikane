@@ -170,13 +170,13 @@ export function App() {
   // Tema değişkenleri <html> üzerinden gelir (sayfa arka planı dahil)
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.tone = dark ? 'night' : 'day';
+    root.dataset.tone = !view ? 'classic' : dark ? 'night' : 'day';
     root.dataset.scenario = scenario;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0d0a12' : '#fff0d2');
-  }, [dark, scenario]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark || !view ? '#0d0a12' : '#fff0d2');
+  }, [dark, scenario, view]);
 
   return (
-    <div className={`app ${dark ? 'is-night' : 'is-day'} ${night ? 'is-deep-night' : ''}`} onPointerDown={unlockAudio}>
+    <div className={`app ${!view ? 'is-classic' : dark ? 'is-night' : 'is-day'} ${night ? 'is-deep-night' : ''}`} onPointerDown={unlockAudio}>
       <div className="atmos" aria-hidden />
       {inRoom && (
         <header className="topbar">
