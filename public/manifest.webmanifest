@@ -1,0 +1,11 @@
+{
+  "name": "Malikâne",
+  "short_name": "Malikâne",
+  "description": "Arkadaşlarla yüz yüze oynanan ürpertici-komik bir sosyal çıkarım oyunu.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0a12",
+  "theme_color": "#0d0a12",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

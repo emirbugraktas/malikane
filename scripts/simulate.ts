@@ -1,0 +1,123 @@
+// Sunucu açıkken (npm start veya npm run dev) botlarla tam oyunlar oynatır.
+// Kullanım: npm run simulate -- [oyun sayısı] [oyuncu sayısı]
+import { io, type Socket } from 'socket.io-client';
+import type { RoomView } from '../shared/types';
+
+const URL = process.env.SERVER ?? 'http://localhost:3001';
+const GAMES = Number(process.argv[2] ?? 10);
+const PLAYERS = Number(process.argv[3] ?? 6);
+
+function ask(s: Socket, ev: string, data: unknown): Promise<any> {
+  return new Promise((r) => s.emit(ev, data, r));
+}
+
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+async function playGame(n: number, players: number): Promise<{ winner: string; rounds: number }> {
+  const sockets: Socket[] = [];
+  const done = new Promise<{ winner: string; rounds: number }>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`Oyun ${n} takıldı`)), 30_000);
+    const handled = new Set<string>();
+
+    const attach = (s: Socket, isHost: boolean) => {
+      s.on('toast', (m: string) => reject(new Error(`Sunucu hatası: ${m}`)));
+      s.on('state', (v: RoomView) => {
+        const key = `${v.me.id}:${v.phase}:${v.round}`;
+        const once = (k: string, fn: () => void) => {
+          if (handled.has(key + k)) return;
+          handled.add(key + k);
+          fn();
+        };
+        // Gizli bilgi sızıntısı kontrolü: oyun bitmeden yaşayan başkasının rolü görünmemeli
+        if (v.phase !== 'ended' && v.phase !== 'lobby') {
+          for (const p of v.players) {
+            if (p.id !== v.me.id && p.alive && p.revealedRole) reject(new Error('Rol sızıntısı!'));
+          }
+        }
+        switch (v.phase) {
+          case 'role':
+            once('r', () => s.emit('ready'));
+            break;
+          case 'night':
+            if (v.me.nightPrompt && !v.me.nightDone) {
+              once('n', () => {
+                const opts = v.me.nightPrompt!.options;
+                s.emit('night', opts.length ? pick(opts).id : 'skip');
+              });
+            }
+            break;
+          case 'morning':
+            if (v.me.alive) {
+              if (!v.me.clue) reject(new Error('Yaşayan oyuncuya ipucu gelmedi'));
+              // Doldurulmamış şablon kalmamalı
+              const texts = [v.me.clue?.flavor, v.me.clue?.meaning, v.morning?.headline, v.morning?.silencedText, v.morning?.healedText, v.me.sniffResult];
+              for (const t of texts) if (t && /\{\w+(:\w+)?\}/.test(t)) reject(new Error(`Doldurulmamış şablon: ${t}`));
+              if (process.env.SHOW && isHost) console.log(`  [${v.settings.scenario}] ${v.morning?.headline} | ${v.me.clue?.flavor} → ${v.me.clue?.meaning}`);
+              once('m', () => s.emit('ready'));
+            } else if (isHost) once('mf', () => s.emit('force'));
+            break;
+          case 'discussion':
+            if (isHost) once('d', () => s.emit('endDiscussion'));
+            break;
+          case 'vote':
+            if (v.me.alive) {
+              once('v', () => {
+                const t = v.players.filter((p) => p.alive && p.id !== v.me.id);
+                s.emit('vote', Math.random() < 0.15 ? 'skip' : pick(t).id);
+              });
+            } else if (isHost) {
+              // Ev sahibi hayaletse, oylamanın bitmesini zamanlayıcı yerine kendisi ilerletmesin; yaşayanlar oy verir
+            }
+            break;
+          case 'voteResult':
+            if (isHost) once('vr', () => s.emit('force'));
+            break;
+          case 'ended':
+            once('e', () => {
+              clearTimeout(timeout);
+              resolve({ winner: v.winner!, rounds: v.round });
+            });
+            break;
+        }
+      });
+    };
+
+    (async () => {
+      const host = io(URL, { transports: ['websocket'], forceNew: true });
+      sockets.push(host);
+      attach(host, true);
+      const res = await ask(host, 'create', { name: 'Bot0', avatar: '🤖' });
+      if (!res.ok) return reject(new Error(res.error));
+      for (let i = 1; i < players; i++) {
+        const s = io(URL, { transports: ['websocket'], forceNew: true });
+        sockets.push(s);
+        attach(s, false);
+        const r = await ask(s, 'join', { code: res.code, name: `Bot${i}`, avatar: '🤖' });
+        if (!r.ok) return reject(new Error(r.error));
+      }
+      const scenarios = ['malikane', 'tren', 'otel', 'gemi', 'kamp'];
+      host.emit('settings', {
+        length: process.env.LEN ?? 'uzun',
+        difficulty: process.env.DIFF ?? 'zor',
+        scenario: process.env.SCEN ?? scenarios[n % scenarios.length],
+      });
+      host.emit('start');
+    })().catch(reject);
+  });
+  try {
+    return await done;
+  } finally {
+    sockets.forEach((s) => s.disconnect());
+  }
+}
+
+const results: Record<string, number> = {};
+let rounds = 0;
+for (let i = 1; i <= GAMES; i++) {
+  const players = PLAYERS === 0 ? 4 + (i % 5) : PLAYERS;
+  const r = await playGame(i, players);
+  results[r.winner] = (results[r.winner] ?? 0) + 1;
+  rounds += r.rounds;
+}
+console.log(`${GAMES} oyun tamamlandı. Kazananlar:`, results, `Ortalama tur: ${(rounds / GAMES).toFixed(1)}`);
+process.exit(0);

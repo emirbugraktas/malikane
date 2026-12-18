@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { AVATARS } from '../components';
+import { loadProfile, request, saveProfile, saveSession } from '../socket';
+import { unlockAudio } from '../sound';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../../shared/types';
+
+export function Home({ onToast }: { onToast: (m: string) => void }) {
+  const profile = loadProfile();
+  const initialCode = new URLSearchParams(location.search).get('oda')?.toUpperCase() ?? '';
+  const [name, setName] = useState(profile.name);
+  const [avatar, setAvatar] = useState(profile.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)]);
+  const [code, setCode] = useState(initialCode);
+  const [busy, setBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+
+  async function go(kind: 'create' | 'join') {
+    unlockAudio();
+    if (!name.trim()) return onToast('Önce bir isim yaz.');
+    if (kind === 'join' && code.trim().length !== 4) return onToast('4 haneli oda kodunu yaz.');
+    setBusy(true);
+    saveProfile({ name: name.trim(), avatar });
+    const res = await request(kind, { name: name.trim(), avatar, code: code.trim().toUpperCase() });
+    setBusy(false);
+    if (!res.ok) return onToast(res.error);
+    saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+    history.replaceState(null, '', '/');
+  }
+
+  return (
+    <div className="screen home">
+      <header className="hero">
+        <div className="moon" aria-hidden />
+        <h1>Malikâne</h1>
+        <p className="subtitle">Gece çöktü. Kimse kaçamıyor. Aranızda casuslar ve bir canavar var.</p>
+      </header>
+
+      <section className="card">
+        <label className="field">
+          <span>Adın</span>
+          <input
+            value={name}
+            maxLength={16}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="ör. Kont Bülent"
+            autoComplete="nickname"
+            enterKeyHint="done"
+          />
+        </label>
+        <div className="field">
+          <span>Karakterin</span>
+          <div className="avatars">
+            {AVATARS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className={`avatar ${a === avatar ? 'selected' : ''}`}
+                onClick={() => setAvatar(a)}
+                aria-label={`Avatar ${a}`}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <button className="btn primary block" disabled={busy} onClick={() => go('create')}>
+          Oda aç
+        </button>
+        <div className="or">ya da</div>
+        <div className="join-row">
+          <input
+            className="code-input"
+            value={code}
+            maxLength={4}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            placeholder="KOD"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            inputMode="text"
+          />
+          <button className="btn" disabled={busy} onClick={() => go('join')}>
+            Katıl
+          </button>
+        </div>
+      </section>
+
+      <button className="link" onClick={() => setShowRules((s) => !s)}>
+        {showRules ? 'Kuralları gizle' : 'Nasıl oynanır?'}
+      </button>
+      {showRules && <Rules />}
+    </div>
+  );
+}
+
+export function Rules() {
+  return (
+    <section className="card rules">
+      <p>
+        {MIN_PLAYERS}–{MAX_PLAYERS} kişi, herkes kendi telefonuyla, <b>aynı masada</b> oynar. Telefon gizli bilgiyi
+        gösterir; konuşma ve blöf yüz yüze yapılır.
+      </p>
+      <ol>
+        <li>
+          <b>Gece:</b> Herkes telefonuna bakar. Canavar birini yakalar, Casuslar birini susturur, Dedektif birini
+          inceler, Doktor birini korur. Diğerleri gece yürüyüşüne çıkar (kimin rolü olduğu belli olmasın diye).
+        </li>
+        <li>
+          <b>Sabah:</b> Olay duyurulur. Herkese gizli bir ipucu gelir. Masumların ipuçları doğrudur; casus ve
+          canavarınki sahtedir.
+        </li>
+        <li>
+          <b>Tartışma:</b> İpuçlarını paylaşın, blöf yapın, uygulamanın meydan okumasına uyun. Susturulan kişi
+          konuşamaz.
+        </li>
+        <li>
+          <b>Oylama:</b> Gizli oy. En çok oyu alan atılır ve rolü açıklanır. Eşitlikte kimse atılmaz.
+        </li>
+      </ol>
+      <p>
+        Ölen ve atılanlar <b>hayalet</b> olur: konuşamaz ama her gece bir yaşayanın ipucunu bozabilir.
+      </p>
+      <p>
+        <b>Uzun mod:</b> İlk gece kimse ölmez, Canavar sadece birini koklar. Canavarın ilk saldırısı yaralar (🩹);
+        yaralı biri tekrar saldırıya uğrarsa ölür. Doktor yaralıyı koruyarak iyileştirir.
+      </p>
+      <p>
+        <b>Zor mod:</b> İpuçları belirsizleşir ("üç kişiden biri hain", "ikisinden biri masum") ve büyüteç daha sık
+        yanılır.
+      </p>
+      <p>
+        <b>Kazanma:</b> Masumlar bütün casusları ve canavarı atınca; Casuslar sayıca masumlara eşitlenince; Canavar
+        yeterince az kişi kalana kadar (4–6 kişide 2, 7–8 kişide 3) hayatta kalınca kazanır.
+      </p>
+    </section>
+  );
+}

@@ -1,0 +1,372 @@
+import { useEffect } from 'react';
+import type { RoomView } from '../../shared/types';
+import { ROLES } from '../../shared/roles';
+import { GhostBanner, HoldReveal, PlayerChip, Timer } from '../components';
+import { socket } from '../socket';
+import { play, vibrate } from '../sound';
+
+type P = { view: RoomView; seconds: number | null };
+
+const nameOf = (view: RoomView, id?: string) => view.players.find((p) => p.id === id)?.name ?? '???';
+const isHostOf = (view: RoomView) => view.hostId === view.me.id;
+
+function HostSkip({ view, label }: { view: RoomView; label: string }) {
+  if (!isHostOf(view)) return null;
+  return (
+    <button className="link host-skip" onClick={() => socket.emit('force')}>
+      {label}
+    </button>
+  );
+}
+
+function ReadyButton({ view, label }: { view: RoomView; label: string }) {
+  return (
+    <button
+      className="btn primary block"
+      disabled={view.me.ready}
+      onClick={() => {
+        play('click');
+        socket.emit('ready');
+      }}
+    >
+      {view.me.ready ? `Diğerleri bekleniyor (${view.readyCount}/${view.readyNeeded})` : label}
+    </button>
+  );
+}
+
+// ---------------- Rol ----------------
+export function RoleScreen({ view }: P) {
+  const role = view.me.role ? ROLES[view.me.role] : undefined;
+  const mates = view.me.teammateIds.map((id) => nameOf(view, id));
+  return (
+    <div className="screen">
+      <h2 className="center">Rolün hazır</h2>
+      <p className="center muted">Telefonunu kimse görmesin. Kartı açmak için basılı tut.</p>
+      <HoldReveal label="Rol kartını gör">
+        {role && (
+          <div className={`role-card team-${role.team}`}>
+            <div className="role-emoji">{role.emoji}</div>
+            <div className="role-name">{role.name}</div>
+            <div className="role-short">{role.short}</div>
+            <p>{role.description}</p>
+            {mates.length > 0 && <p className="mates">Casus arkadaşın: {mates.join(', ')}</p>}
+          </div>
+        )}
+      </HoldReveal>
+      <ReadyButton view={view} label="Rolümü anladım" />
+      <HostSkip view={view} label="Beklemeden geceyi başlat" />
+    </div>
+  );
+}
+
+// ---------------- Gece ----------------
+export function NightScreen({ view, seconds }: P) {
+  const prompt = view.me.nightPrompt;
+  const isGhost = !view.me.alive;
+  const waiting = view.me.nightDone;
+  // Diğerlerini beklerken yavaş bir kalp atışı
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setInterval(() => play('heartbeat'), 2600);
+    return () => window.clearInterval(t);
+  }, [waiting]);
+  return (
+    <div className="screen night">
+      <div className="night-sky" aria-hidden />
+      <div className="phase-title">
+        <span>🌙 {view.round}. gece</span>
+        <Timer seconds={seconds} />
+      </div>
+      {view.me.nightDone ? (
+        <div className="night-wait">
+          <p className="big">Gözlerini kapat…</p>
+          <p className="muted">Malikânede ayak sesleri. Diğerleri bekleniyor.</p>
+          <p className="muted small">Seçimini değiştirmek istersen: {prompt?.chosen === 'skip' ? 'pas geçtin' : prompt?.options.find((o) => o.id === prompt.chosen)?.label}</p>
+          <ChoiceList view={view} />
+        </div>
+      ) : (
+        prompt && (
+          <>
+            {isGhost && <GhostBanner />}
+            <h2>{prompt.title}</h2>
+            <p className="muted">{prompt.description}</p>
+            {prompt.teamChoices && prompt.teamChoices.length > 0 && (
+              <p className="mates">
+                {prompt.teamChoices.map((t) => `${t.name} → ${t.target}`).join(' · ')}
+              </p>
+            )}
+            <ChoiceList view={view} />
+          </>
+        )
+      )}
+      <HostSkip view={view} label="Geceyi bitir (bekleyenleri atla)" />
+    </div>
+  );
+}
+
+function ChoiceList({ view }: { view: RoomView }) {
+  const prompt = view.me.nightPrompt;
+  if (!prompt) return null;
+  const choose = (id: string) => {
+    vibrate(30);
+    play(prompt.kind === 'ghost' ? 'whisper' : prompt.kind === 'kill' || prompt.kind === 'sniff' ? 'heartbeat' : 'click');
+    socket.emit('night', id);
+  };
+  return (
+    <div className={`choices ${view.me.nightDone ? 'compact' : ''}`}>
+      {prompt.options.map((o) => (
+        <button
+          key={o.id}
+          className={`choice ${prompt.chosen === o.id ? 'selected' : ''}`}
+          onClick={() => choose(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+      {prompt.allowPass && (
+        <button className={`choice pass ${prompt.chosen === 'skip' ? 'selected' : ''}`} onClick={() => choose('skip')}>
+          Pas geç
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Sabah ----------------
+function MorningNews({ view }: { view: RoomView }) {
+  const m = view.morning;
+  if (!m) return null;
+  return (
+    <section className={`card news ${m.victimId ? 'victim' : ''}`}>
+      <p className="headline">{m.headline}</p>
+      {m.victimId && (
+        <p className="muted">
+          {nameOf(view, m.victimId)} bir{' '}
+          {(() => {
+            const r = view.players.find((p) => p.id === m.victimId)?.revealedRole;
+            return r ? `${ROLES[r].emoji} ${ROLES[r].name}` : '???';
+          })()}{' '}
+          idi.
+        </p>
+      )}
+      {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
+      <p className="flavor">{m.flavor}</p>
+      {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
+    </section>
+  );
+}
+
+function ClueReveal({ view }: { view: RoomView }) {
+  const clue = view.me.clue;
+  const det = view.me.detectiveResult;
+  const sniff = view.me.sniffResult;
+  if (!clue && !det && !sniff) return null;
+  return (
+    <HoldReveal label="Gizli ipucunu gör">
+      <div className="clue">
+        {clue && (
+          <>
+            {clue.markedFake && <div className="fake-tag">SAHTE İPUCU · blöf için kullan</div>}
+            <p className="clue-flavor">“{clue.flavor}”</p>
+            <p className="clue-meaning">{clue.meaning}</p>
+          </>
+        )}
+        {det && (
+          <p className="det">
+            🔎 Büyüteç diyor ki: <b>{nameOf(view, det.targetId)}</b> → <b className={det.result === 'temiz' ? 'ok' : 'bad'}>{det.result}</b>
+            <br />
+            <small>(Büyüteç {view.settings.difficulty === 'zor' ? "10'da 3" : "5'te 1"} ihtimalle yanılır.)</small>
+          </p>
+        )}
+        {sniff && <p className="det">👃 Koklama sonucu: {sniff}</p>}
+      </div>
+    </HoldReveal>
+  );
+}
+
+export function MorningScreen({ view, seconds }: P) {
+  return (
+    <div className="screen">
+      <div className="phase-title">
+        <span>☀️ {view.round}. sabah</span>
+        <Timer seconds={seconds} />
+      </div>
+      {!view.me.alive && <GhostBanner />}
+      <MorningNews view={view} />
+      {view.me.alive ? (
+        <>
+          <ClueReveal view={view} />
+          <ReadyButton view={view} label="Okudum, tartışmaya hazırım" />
+        </>
+      ) : (
+        <p className="center muted">Yaşayanlar ipuçlarını okuyor… ({view.readyCount}/{view.readyNeeded})</p>
+      )}
+      <HostSkip view={view} label="Beklemeden tartışmaya geç" />
+    </div>
+  );
+}
+
+// ---------------- Tartışma ----------------
+export function DiscussionScreen({ view, seconds }: P) {
+  const silenced = view.me.silenced;
+  return (
+    <div className="screen">
+      <div className="phase-title">
+        <span>🗣️ Tartışma</span>
+      </div>
+      <Timer seconds={seconds} big />
+      {silenced && <div className="silenced-big">🤐 SUSTURULDUN<br /><small>Bu tur konuşamazsın. Mimik serbest.</small></div>}
+      {!view.me.alive && <GhostBanner />}
+      {view.challenge && (
+        <section className="card challenge">
+          <div className="muted small">Malikânenin kuralı</div>
+          <p>{view.challenge}</p>
+        </section>
+      )}
+      {view.me.alive && <ClueReveal view={view} />}
+      <section className="card">
+        <div className="chips">
+          {view.players.map((p) => (
+            <PlayerChip
+              key={p.id}
+              p={p}
+              extra={view.morning?.silencedId === p.id && p.alive ? <span className="tag">🤐</span> : undefined}
+            />
+          ))}
+        </div>
+      </section>
+      {isHostOf(view) && (
+        <button className="btn block" onClick={() => socket.emit('endDiscussion')}>
+          Oylamaya geç
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Oylama ----------------
+export function VoteScreen({ view, seconds }: P) {
+  const targets = view.players.filter((p) => p.alive && p.id !== view.me.id);
+  const vote = (id: string) => {
+    vibrate(30);
+    play('stamp');
+    socket.emit('vote', id);
+  };
+  return (
+    <div className="screen">
+      <div className="phase-title">
+        <span>🗳️ Oylama</span>
+        <Timer seconds={seconds} />
+      </div>
+      <p className="center muted">
+        Oy verenler: {view.votesIn}/{view.votesNeeded}
+      </p>
+      {view.me.alive ? (
+        <>
+          <p className="center">Kim malikâneden atılsın? Oyunu değiştirebilirsin.</p>
+          <div className="choices">
+            {targets.map((p) => (
+              <button key={p.id} className={`choice ${view.me.myVote === p.id ? 'selected' : ''}`} onClick={() => vote(p.id)}>
+                <span className="chip-avatar">{p.avatar}</span> {p.name}
+                {p.wounded && ' 🩹'}
+              </button>
+            ))}
+            <button className={`choice pass ${view.me.myVote === 'skip' ? 'selected' : ''}`} onClick={() => vote('skip')}>
+              Kimseyi atmayalım
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <GhostBanner />
+          <p className="center muted">Hayaletler oy veremez. Arkana yaslan ve izle.</p>
+        </>
+      )}
+      <HostSkip view={view} label="Oylamayı şimdi bitir" />
+    </div>
+  );
+}
+
+export function VoteResultScreen({ view }: P) {
+  const r = view.voteResult;
+  if (!r) return null;
+  const max = Math.max(1, ...r.tally.map((t) => t.count), r.skipCount);
+  return (
+    <div className="screen">
+      <section className={`card result ${r.eliminatedId ? 'out' : ''}`}>
+        {r.eliminatedId && <div className="result-avatar">{view.players.find((p) => p.id === r.eliminatedId)?.avatar}</div>}
+        <p className="headline">{r.text}</p>
+      </section>
+      <section className="card">
+        <h3>Oylar</h3>
+        {r.tally.map((t) => (
+          <Bar key={t.targetId} label={nameOf(view, t.targetId)} value={t.count} max={max} />
+        ))}
+        {r.skipCount > 0 && <Bar label="Kimse" value={r.skipCount} max={max} />}
+        {r.tally.length === 0 && r.skipCount === 0 && <p className="muted">Hiç oy yok.</p>}
+      </section>
+      <p className="center muted">Gece yaklaşıyor…</p>
+    </div>
+  );
+}
+
+function Bar({ label, value, max }: { label: string; value: number; max: number }) {
+  return (
+    <div className="bar-row">
+      <span className="bar-label">{label}</span>
+      <span className="bar">
+        <span style={{ width: `${(value / max) * 100}%` }} />
+      </span>
+      <span className="bar-value">{value}</span>
+    </div>
+  );
+}
+
+// ---------------- Son ----------------
+export function EndScreen({ view }: P) {
+  const isHost = isHostOf(view);
+  const myTeam = view.me.role ? ROLES[view.me.role].team : undefined;
+  const won = myTeam === view.winner;
+  const title =
+    view.winner === 'iyi' ? 'Masumlar kazandı!' : view.winner === 'casus' ? 'Casuslar kazandı!' : 'Canavar kazandı!';
+  return (
+    <div className="screen">
+      <section className={`card center end ${won ? 'won' : 'lost'}`}>
+        <div className="end-emoji">{view.winner === 'iyi' ? '🕯️' : view.winner === 'casus' ? '🕵️' : '👹'}</div>
+        <h1>{title}</h1>
+        <p>{view.winnerText}</p>
+        <p className="big">{won ? 'Sen de kazandın! 🎉' : 'Bu sefer olmadı. 💀'}</p>
+      </section>
+      <section className="card">
+        <h3>Kim kimdi?</h3>
+        <div className="chips">
+          {view.players.map((p) => (
+            <PlayerChip key={p.id} p={p} />
+          ))}
+        </div>
+      </section>
+      {view.log.length > 0 && (
+        <section className="card">
+          <h3>Gecenin hikâyesi</h3>
+          <ol className="log">
+            {view.log.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {isHost ? (
+        <>
+          <button className="btn primary block" onClick={() => socket.emit('start')}>
+            Aynı ekiple tekrar oyna
+          </button>
+          <button className="btn block" onClick={() => socket.emit('lobby')}>
+            Lobiye dön
+          </button>
+        </>
+      ) : (
+        <p className="center muted">Ev sahibi yeni oyunu başlatabilir.</p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,811 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type {
+  ClueCard,
+  MorningInfo,
+  NightPrompt,
+  Phase,
+  PrivateView,
+  PublicPlayer,
+  Role,
+  RoomView,
+  Settings,
+  VoteResultInfo,
+  Winner,
+} from '../shared/types';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/types';
+import { ROLES, WINNER_TITLE, isBad, monsterWinAt, roleSetFor } from '../shared/roles';
+import { SCENARIOS } from '../shared/scenarios';
+import * as C from './content';
+import { fill } from './turkish';
+
+const NIGHT_MS = 45_000;
+const MORNING_MS = 60_000;
+const VOTE_MS = 60_000;
+const VOTE_RESULT_MS = 9_000;
+const SKIP = 'skip';
+
+interface Player {
+  id: string;
+  token: string;
+  name: string;
+  avatar: string;
+  socketId: string | null;
+  connected: boolean;
+  alive: boolean;
+  wounded: boolean;
+  role: Role | null;
+  ready: boolean;
+}
+
+type ClueText = Omit<ClueCard, 'markedFake'>;
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export class GameError extends Error {}
+
+export class Room {
+  readonly code: string;
+  hostId = '';
+  players: Player[] = [];
+  phase: Phase = 'lobby';
+  round = 0;
+  settings: Settings = { discussionSec: 150, scenario: 'malikane', length: 'uzun', difficulty: 'zor' };
+  phaseEndsAt?: number;
+  lastActivity = Date.now();
+
+  private startCount = 0;
+  private timer?: NodeJS.Timeout;
+  private nightActions = new Map<string, string>();
+  private lastProtectedId?: string;
+  private silencedId?: string;
+  private morning?: MorningInfo;
+  private clues = new Map<string, ClueCard>();
+  private detectiveResult?: { detectiveId: string; targetId: string; result: 'temiz' | 'şüpheli' };
+  private sniffResult?: { monsterId: string; text: string };
+  private votes = new Map<string, string>();
+  private voteResult?: VoteResultInfo;
+  private challenge?: string;
+  private usedChallenges = new Set<string>();
+  private winner?: Winner;
+  private log: string[] = [];
+
+  constructor(code: string, private onChange: (room: Room) => void) {
+    this.code = code;
+  }
+
+  // ---------- yardımcılar ----------
+  private get pack() {
+    return C.PACKS[this.settings.scenario];
+  }
+  private get long() {
+    return this.settings.length === 'uzun';
+  }
+  private get hard() {
+    return this.settings.difficulty === 'zor';
+  }
+  /** Uzun modda ilk gece kimse ölmez; Canavar sadece koklar */
+  private get sniffNight() {
+    return this.long && this.round === 1;
+  }
+  private get alive() {
+    return this.players.filter((p) => p.alive);
+  }
+  private get ghosts() {
+    return this.players.filter((p) => !p.alive);
+  }
+  player(id: string) {
+    return this.players.find((p) => p.id === id);
+  }
+  private name(id?: string) {
+    return this.player(id ?? '')?.name ?? '???';
+  }
+  private touch() {
+    this.lastActivity = Date.now();
+    this.onChange(this);
+  }
+  private setTimer(ms: number, fn: () => void) {
+    this.clearTimer();
+    this.phaseEndsAt = Date.now() + ms;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      fn();
+    }, ms);
+  }
+  private clearTimer() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.phaseEndsAt = undefined;
+  }
+  dispose() {
+    this.clearTimer();
+  }
+
+  // ---------- lobi ----------
+  addPlayer(name: string, avatar: string): Player {
+    name = name.trim().slice(0, 16);
+    if (!name) throw new GameError('İsim boş olamaz.');
+    if (this.phase !== 'lobby') throw new GameError('Oyun başlamış, şu an katılamazsın.');
+    if (this.players.length >= MAX_PLAYERS) throw new GameError(`Oda dolu (en fazla ${MAX_PLAYERS} kişi).`);
+    if (this.players.some((p) => p.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr')))
+      throw new GameError('Bu isim odada zaten var.');
+    const p: Player = {
+      id: randomUUID().slice(0, 8),
+      token: randomBytes(16).toString('hex'),
+      name,
+      avatar: avatar.slice(0, 8) || '👤',
+      socketId: null,
+      connected: true,
+      alive: true,
+      wounded: false,
+      role: null,
+      ready: false,
+    };
+    this.players.push(p);
+    if (!this.hostId) this.hostId = p.id;
+    this.touch();
+    return p;
+  }
+
+  removePlayer(id: string) {
+    if (this.phase !== 'lobby') {
+      // Oyun sırasında çıkan oyuncu bağlantısız sayılır
+      this.setConnected(id, null, false);
+      return;
+    }
+    this.players = this.players.filter((p) => p.id !== id);
+    if (this.hostId === id) this.hostId = this.players[0]?.id ?? '';
+    this.touch();
+  }
+
+  setConnected(id: string, socketId: string | null, connected: boolean) {
+    const p = this.player(id);
+    if (!p) return;
+    p.connected = connected;
+    p.socketId = socketId;
+    if (!connected && this.hostId === id) {
+      const next = this.players.find((x) => x.connected);
+      if (next) this.hostId = next.id;
+    }
+    if (connected && !this.player(this.hostId)?.connected) this.hostId = id;
+    this.touch();
+    // Bağlantı kopması bekleyen bir aşamayı tıkamasın
+    this.checkAutoAdvance();
+  }
+
+  updateSettings(byId: string, s: Partial<Settings>) {
+    this.requireHost(byId);
+    if (this.phase !== 'lobby' && this.phase !== 'ended') throw new GameError('Ayarlar oyun sırasında değişmez.');
+    if (typeof s.discussionSec === 'number') {
+      this.settings.discussionSec = Math.max(60, Math.min(300, Math.round(s.discussionSec)));
+    }
+    if (s.scenario && SCENARIOS.some((x) => x.id === s.scenario)) this.settings.scenario = s.scenario;
+    if (s.length === 'kisa' || s.length === 'uzun') this.settings.length = s.length;
+    if (s.difficulty === 'normal' || s.difficulty === 'zor') this.settings.difficulty = s.difficulty;
+    this.touch();
+  }
+
+  private requireHost(id: string) {
+    if (id !== this.hostId) throw new GameError('Bunu sadece ev sahibi yapabilir.');
+  }
+
+  // ---------- oyun başlangıcı ----------
+  start(byId: string) {
+    this.requireHost(byId);
+    if (this.phase !== 'lobby' && this.phase !== 'ended') throw new GameError('Oyun zaten sürüyor.');
+    const n = this.players.length;
+    if (n < MIN_PLAYERS) throw new GameError(`En az ${MIN_PLAYERS} kişi gerekli (şu an ${n}).`);
+    const roles = shuffle(roleSetFor(n));
+    this.players.forEach((p, i) => {
+      p.role = roles[i];
+      p.alive = true;
+      p.wounded = false;
+      p.ready = false;
+    });
+    this.startCount = n;
+    this.round = 0;
+    this.lastProtectedId = undefined;
+    this.silencedId = undefined;
+    this.morning = undefined;
+    this.voteResult = undefined;
+    this.winner = undefined;
+    this.challenge = undefined;
+    this.usedChallenges.clear();
+    this.clues.clear();
+    this.votes.clear();
+    this.detectiveResult = undefined;
+    this.sniffResult = undefined;
+    const meta = SCENARIOS.find((s) => s.id === this.settings.scenario)!;
+    this.log = [meta.intro];
+    this.phase = 'role';
+    this.clearTimer();
+    this.touch();
+  }
+
+  backToLobby(byId: string) {
+    this.requireHost(byId);
+    if (this.phase !== 'ended') throw new GameError('Oyun bitmeden lobiye dönülemez.');
+    this.phase = 'lobby';
+    // Bağlantısı kopmuş oyuncuları lobiden temizle
+    this.players = this.players.filter((p) => p.connected);
+    if (!this.player(this.hostId)) this.hostId = this.players[0]?.id ?? '';
+    this.players.forEach((p) => {
+      p.role = null;
+      p.alive = true;
+      p.wounded = false;
+      p.ready = false;
+    });
+    this.touch();
+  }
+
+  setReady(id: string) {
+    const p = this.player(id);
+    if (!p) return;
+    if (this.phase !== 'role' && this.phase !== 'morning') return;
+    p.ready = true;
+    this.touch();
+    this.checkAutoAdvance();
+  }
+
+  /** Ev sahibi beklemeyi atlatır (biri telefonu bıraktıysa) */
+  forceAdvance(byId: string) {
+    this.requireHost(byId);
+    switch (this.phase) {
+      case 'role':
+        return this.startNight();
+      case 'night':
+        return this.resolveNight();
+      case 'morning':
+        return this.startDiscussion();
+      case 'discussion':
+        return this.startVote();
+      case 'vote':
+        return this.resolveVote();
+      case 'voteResult':
+        return this.afterVoteResult();
+    }
+  }
+
+  private readyGroup(): Player[] {
+    if (this.phase === 'role') return this.players.filter((p) => p.connected);
+    if (this.phase === 'morning') return this.alive.filter((p) => p.connected);
+    return [];
+  }
+
+  private checkAutoAdvance() {
+    if (this.phase === 'role' || this.phase === 'morning') {
+      const group = this.readyGroup();
+      if (group.length > 0 && group.every((p) => p.ready)) {
+        if (this.phase === 'role') this.startNight();
+        else this.startDiscussion();
+      }
+    } else if (this.phase === 'night') {
+      const needed = this.players.filter((p) => p.connected);
+      if (needed.length > 0 && needed.every((p) => this.nightActions.has(p.id))) this.resolveNight();
+    } else if (this.phase === 'vote') {
+      const needed = this.alive.filter((p) => p.connected);
+      if (needed.length > 0 && needed.every((p) => this.votes.has(p.id))) this.resolveVote();
+    }
+  }
+
+  // ---------- gece ----------
+  private startNight() {
+    this.round += 1;
+    this.phase = 'night';
+    this.nightActions.clear();
+    this.players.forEach((p) => (p.ready = false));
+    this.setTimer(NIGHT_MS, () => this.resolveNight());
+    this.touch();
+  }
+
+  private nightPrompt(p: Player): NightPrompt {
+    const label = (x: Player) => (x.wounded ? `${x.name} 🩹` : x.name);
+    const others = this.alive.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, label: label(x) }));
+    const chosen = this.nightActions.get(p.id);
+    if (!p.alive) {
+      return {
+        kind: 'ghost',
+        title: 'Hayalet fısıltısı',
+        description:
+          'Bir yaşayanın sabahki ipucunu bozabilirsin: ona yanlış bir ipucu gider ve bunu bilmez. İstersen pas geç.',
+        options: this.alive.map((x) => ({ id: x.id, label: x.name })),
+        allowPass: true,
+        chosen,
+      };
+    }
+    switch (p.role) {
+      case 'canavar':
+        if (this.sniffNight) {
+          return {
+            kind: 'sniff',
+            title: 'İlk gece: koklama',
+            description:
+              'Bu gece henüz saldıramazsın. Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
+            options: others,
+            allowPass: false,
+            chosen,
+          };
+        }
+        return {
+          kind: 'kill',
+          title: 'Acıktın…',
+          description: this.long
+            ? 'Bu gece kime saldıracaksın? İlk saldırı sadece yaralar (🩹); yaralı birine saldırırsan ölür. Doktor korursa eli boş dönersin.'
+            : 'Bu gece kimi yakalayacaksın? Doktor korursa eli boş dönersin.',
+          options: others,
+          allowPass: false,
+          chosen,
+        };
+      case 'casus': {
+        const mates = this.alive.filter((x) => x.role === 'casus' && x.id !== p.id);
+        return {
+          kind: 'silence',
+          title: 'Susturma operasyonu',
+          description: 'Yarın tartışmada kimin ağzı kapansın?',
+          options: others,
+          allowPass: false,
+          chosen,
+          teamChoices: mates
+            .filter((m) => this.nightActions.has(m.id))
+            .map((m) => ({ name: m.name, target: this.name(this.nightActions.get(m.id)) })),
+        };
+      }
+      case 'dedektif':
+        return {
+          kind: 'check',
+          title: 'Büyüteç zamanı',
+          description: 'Kimi inceleyeceksin? Sonucu sabah öğreneceksin.',
+          options: others,
+          allowPass: false,
+          chosen,
+        };
+      case 'doktor':
+        return {
+          kind: 'protect',
+          title: 'Gece nöbeti',
+          description:
+            (this.lastProtectedId
+              ? `Kimi koruyacaksın? (${this.name(this.lastProtectedId)} dün korundu, bu gece olmaz.)`
+              : 'Kimi koruyacaksın? Kendini de seçebilirsin.') + (this.long ? ' Yaralı (🩹) birini korursan iyileşir.' : ''),
+          options: this.alive
+            .filter((x) => x.id !== this.lastProtectedId)
+            .map((x) => ({ id: x.id, label: x.id === p.id ? `${label(x)} (sen)` : label(x) })),
+          allowPass: false,
+          chosen,
+        };
+      default:
+        return {
+          kind: 'wander',
+          title: 'Gece yürüyüşü',
+          description: this.pack.wander[this.round % this.pack.wander.length],
+          options: this.pack.rooms.map((r) => ({ id: r, label: r })),
+          allowPass: false,
+          chosen,
+        };
+    }
+  }
+
+  nightAction(id: string, target: string) {
+    if (this.phase !== 'night') throw new GameError('Şu an gece değil.');
+    const p = this.player(id);
+    if (!p) return;
+    const prompt = this.nightPrompt(p);
+    const valid = prompt.options.some((o) => o.id === target) || (prompt.allowPass && target === SKIP);
+    if (!valid) throw new GameError('Geçersiz seçim.');
+    this.nightActions.set(id, target);
+    this.touch();
+    this.checkAutoAdvance();
+  }
+
+  private actionOf(role: Role): string | undefined {
+    const actors = this.alive.filter((p) => p.role === role);
+    const picks = actors.map((a) => this.nightActions.get(a.id)).filter((x): x is string => !!x && x !== SKIP);
+    return picks.length ? C.pick(picks) : undefined;
+  }
+
+  private resolveNight() {
+    if (this.phase !== 'night') return;
+    this.clearTimer();
+    const pk = this.pack;
+    const sniffNight = this.sniffNight;
+
+    const monsterPick = this.actionOf('canavar');
+    const killTarget = sniffNight ? undefined : monsterPick;
+    const protectTarget = this.actionOf('doktor');
+    const silenceTarget = this.actionOf('casus');
+    const checkTarget = this.actionOf('dedektif');
+    const detective = this.alive.find((p) => p.role === 'dedektif');
+    const doctor = this.alive.find((p) => p.role === 'doktor');
+    const monster = this.alive.find((p) => p.role === 'canavar');
+    // Doktor seçmediyse "dün korunan" kısıtı sıfırlanır
+    this.lastProtectedId = doctor ? protectTarget : undefined;
+
+    // Canavarın koklaması
+    this.sniffResult = undefined;
+    if (sniffNight && monster && monsterPick) {
+      const t = this.player(monsterPick)!;
+      const strong = t.role !== 'misafir';
+      this.sniffResult = {
+        monsterId: monster.id,
+        text: fill(strong ? C.SNIFF_RESULT.strong : C.SNIFF_RESULT.plain, { A: t.name }),
+      };
+    }
+
+    // Dedektif
+    this.detectiveResult = undefined;
+    if (detective && checkTarget) {
+      const target = this.player(checkTarget)!;
+      let suspicious = isBad(target.role);
+      if (Math.random() < (this.hard ? 0.3 : 0.2)) suspicious = !suspicious;
+      this.detectiveResult = {
+        detectiveId: detective.id,
+        targetId: checkTarget,
+        result: suspicious ? 'şüpheli' : 'temiz',
+      };
+    }
+
+    // Saldırı ve iyileştirme
+    let victimId: string | undefined;
+    let woundedId: string | undefined;
+    let healedId: string | undefined;
+    let saved = false;
+    if (killTarget) {
+      const t = this.player(killTarget)!;
+      if (killTarget === protectTarget) saved = true;
+      else if (this.long && !t.wounded) {
+        t.wounded = true;
+        woundedId = t.id;
+      } else {
+        t.alive = false;
+        victimId = t.id;
+      }
+    }
+    if (protectTarget) {
+      const t = this.player(protectTarget);
+      if (t?.alive && t.wounded && t.id !== woundedId) {
+        t.wounded = false;
+        healedId = t.id;
+      }
+    }
+
+    this.silencedId = silenceTarget && silenceTarget !== victimId ? silenceTarget : undefined;
+
+    let headline: string;
+    if (victimId) {
+      headline = fill(C.pick(pk.victim), { name: this.name(victimId) });
+      this.log.push(`${this.round}. gece: ${this.name(victimId)} kayboldu (${ROLES[this.player(victimId)!.role!].name}).`);
+    } else if (woundedId) {
+      headline = fill(C.pick(pk.wounded), { name: this.name(woundedId) });
+      this.log.push(`${this.round}. gece: ${this.name(woundedId)} saldırıya uğradı ve yaralandı.`);
+    } else if (saved) {
+      headline = C.pick(pk.saved);
+      this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
+    } else if (sniffNight) {
+      headline = C.pick(pk.firstNight);
+      this.log.push(`${this.round}. gece: ilk gece, Canavar sadece etrafı kokladı.`);
+    } else {
+      headline = C.pick(pk.quiet);
+      this.log.push(`${this.round}. gece: sessiz geçti.`);
+    }
+    if (healedId) this.log.push(`${this.round}. gece: ${this.name(healedId)} iyileşti.`);
+
+    this.morning = {
+      headline,
+      flavor: C.pick(pk.morning),
+      victimId,
+      woundedId,
+      healedId,
+      healedText: healedId ? fill(C.pick(pk.healed), { name: this.name(healedId) }) : undefined,
+      saved,
+      silencedId: this.silencedId,
+      silencedText: this.silencedId ? fill(C.pick(pk.silence), { name: this.name(this.silencedId) }) : undefined,
+    };
+
+    // Hayaletlerin bozduğu ipuçları
+    const ghostTargets = new Set<string>();
+    for (const g of this.ghosts) {
+      const t = this.nightActions.get(g.id);
+      if (t && t !== SKIP) ghostTargets.add(t);
+    }
+    this.makeClues(ghostTargets);
+
+    const w = this.checkWinner();
+    if (w) return this.endGame(w);
+
+    this.phase = 'morning';
+    this.players.forEach((p) => (p.ready = false));
+    this.setTimer(MORNING_MS, () => this.startDiscussion());
+    this.touch();
+  }
+
+  // ---------- ipuçları ----------
+  private makeClues(ghostTargets: Set<string>) {
+    this.clues.clear();
+    for (const p of this.alive) {
+      if (isBad(p.role)) {
+        this.clues.set(p.id, { ...this.falseClue(p.id), markedFake: true });
+      } else if (ghostTargets.has(p.id)) {
+        this.clues.set(p.id, { ...this.falseClue(p.id), markedFake: false });
+      } else {
+        this.clues.set(p.id, { ...this.trueClue(p.id), markedFake: false });
+      }
+    }
+  }
+
+  private nightActorIds(): string[] {
+    return this.alive
+      .filter((p) => p.role !== 'misafir' && this.nightActions.has(p.id))
+      .map((p) => p.id);
+  }
+
+  /** Şablonu senaryonun yer/eşyasıyla doldurur */
+  private clue(flavors: string[], meaning: string, vars: Record<string, string | number>): ClueText {
+    const all = { yer: C.pick(this.pack.rooms), esya: C.pick(this.pack.items), ...vars };
+    return { flavor: fill(C.pick(flavors), all), meaning: fill(meaning, all) };
+  }
+
+  private trueClue(forId: string): ClueText {
+    const others = this.alive.filter((p) => p.id !== forId);
+    const bad = others.filter((p) => isBad(p.role));
+    const good = others.filter((p) => !isBad(p.role));
+    const awake = this.nightActorIds().filter((id) => id !== forId);
+    const badCount = this.alive.filter((p) => isBad(p.role)).length;
+
+    const options: (() => ClueText)[] = [];
+    if (bad.length && others.length >= 2) {
+      options.push(() => {
+        const b = C.pick(bad);
+        const rest = shuffle(others.filter((o) => o.id !== b.id));
+        // Zor modda şüpheli sayısı üçe çıkar (yeterli kişi varsa)
+        if (this.hard && rest.length >= 2) {
+          const [A, B, Cn] = shuffle([b.name, rest[0].name, rest[1].name]);
+          return this.clue(C.CLUE_TRIPLE, C.CLUE_TRIPLE_MEANING, { A, B, C: Cn });
+        }
+        const [A, B] = shuffle([b.name, rest[0].name]);
+        return this.clue(C.CLUE_PAIR, C.CLUE_PAIR_MEANING, { A, B });
+      });
+    }
+    if (good.length) {
+      options.push(() => {
+        const g = C.pick(good);
+        const rest = others.filter((o) => o.id !== g.id);
+        if (this.hard && rest.length) {
+          const [A, B] = shuffle([g.name, C.pick(rest).name]);
+          return this.clue(C.CLUE_INNOCENT_PAIR, C.CLUE_INNOCENT_PAIR_MEANING, { A, B });
+        }
+        return this.clue(C.CLUE_INNOCENT, C.CLUE_INNOCENT_MEANING, { A: g.name });
+      });
+    }
+    if (awake.length) {
+      options.push(() => this.clue(C.CLUE_AWAKE, C.CLUE_AWAKE_MEANING, { A: this.name(C.pick(awake)) }));
+    }
+    // Sayı ipucu daha az bilgi verdiği için seyrek
+    if (Math.random() < 0.25 || !options.length) {
+      options.push(() => this.clue(C.CLUE_COUNT, C.CLUE_COUNT_MEANING, { N: badCount }));
+    }
+    return C.pick(options)();
+  }
+
+  private falseClue(forId: string): ClueText {
+    const others = this.alive.filter((p) => p.id !== forId);
+    const bad = others.filter((p) => isBad(p.role));
+    const good = others.filter((p) => !isBad(p.role));
+    const sleepers = others.filter((p) => p.role === 'misafir');
+    const badCount = this.alive.filter((p) => isBad(p.role)).length;
+
+    const options: (() => ClueText)[] = [];
+    if (this.hard && good.length >= 3) {
+      options.push(() => {
+        const [a, b, c] = shuffle(good);
+        return this.clue(C.CLUE_TRIPLE, C.CLUE_TRIPLE_MEANING, { A: a.name, B: b.name, C: c.name });
+      });
+    } else if (good.length >= 2) {
+      options.push(() => {
+        const [a, b] = shuffle(good);
+        return this.clue(C.CLUE_PAIR, C.CLUE_PAIR_MEANING, { A: a.name, B: b.name });
+      });
+    }
+    if (this.hard && bad.length >= 2) {
+      options.push(() => {
+        const [a, b] = shuffle(bad);
+        return this.clue(C.CLUE_INNOCENT_PAIR, C.CLUE_INNOCENT_PAIR_MEANING, { A: a.name, B: b.name });
+      });
+    } else if (bad.length) {
+      options.push(() => this.clue(C.CLUE_INNOCENT, C.CLUE_INNOCENT_MEANING, { A: C.pick(bad).name }));
+    }
+    if (sleepers.length) {
+      options.push(() => this.clue(C.CLUE_AWAKE, C.CLUE_AWAKE_MEANING, { A: C.pick(sleepers).name }));
+    }
+    if (!options.length || Math.random() < 0.2) {
+      const n = badCount <= 1 || Math.random() < 0.5 ? badCount + 1 : badCount - 1;
+      options.push(() => this.clue(C.CLUE_COUNT, C.CLUE_COUNT_MEANING, { N: n }));
+    }
+    return C.pick(options)();
+  }
+
+  // ---------- gündüz ----------
+  private startDiscussion() {
+    if (this.phase !== 'morning') return;
+    this.phase = 'discussion';
+    let pool = C.CHALLENGES.filter((c) => !this.usedChallenges.has(c));
+    if (!pool.length) {
+      this.usedChallenges.clear();
+      pool = C.CHALLENGES;
+    }
+    this.challenge = C.pick(pool);
+    this.usedChallenges.add(this.challenge);
+    this.setTimer(this.settings.discussionSec * 1000, () => this.startVote());
+    this.touch();
+  }
+
+  endDiscussion(byId: string) {
+    this.requireHost(byId);
+    if (this.phase === 'discussion') this.startVote();
+  }
+
+  private startVote() {
+    if (this.phase !== 'discussion') return;
+    this.phase = 'vote';
+    this.votes.clear();
+    this.setTimer(VOTE_MS, () => this.resolveVote());
+    this.touch();
+  }
+
+  vote(id: string, target: string) {
+    if (this.phase !== 'vote') throw new GameError('Şu an oylama yok.');
+    const p = this.player(id);
+    if (!p?.alive) throw new GameError('Hayaletler oy veremez.');
+    if (target !== SKIP && !this.alive.some((x) => x.id === target)) throw new GameError('Geçersiz oy.');
+    if (target === id) throw new GameError('Kendine oy veremezsin.');
+    this.votes.set(id, target);
+    this.touch();
+    this.checkAutoAdvance();
+  }
+
+  private resolveVote() {
+    if (this.phase !== 'vote') return;
+    this.clearTimer();
+    const counts = new Map<string, number>();
+    let skipCount = 0;
+    for (const [voter, t] of this.votes) {
+      if (!this.player(voter)?.alive) continue;
+      if (t === SKIP) skipCount++;
+      else counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    const tally = [...counts.entries()]
+      .map(([targetId, count]) => ({ targetId, count }))
+      .sort((a, b) => b.count - a.count);
+    const top = tally[0];
+    let eliminatedId: string | undefined;
+    let text: string;
+    if (!top) {
+      text = 'Kimse oy vermedi. Herkes birbirine bakıp omuz silkti.';
+    } else if (tally[1]?.count === top.count) {
+      text = 'Oylar eşit çıktı! Kimse atılmadı. Gerginlik tavan.';
+    } else if (skipCount >= top.count) {
+      text = 'Çoğunluk kimseyi atmamaya karar verdi. Belki de büyük bir hata…';
+    } else {
+      eliminatedId = top.targetId;
+      const p = this.player(eliminatedId)!;
+      p.alive = false;
+      p.wounded = false;
+      const r = ROLES[p.role!];
+      text = isBad(p.role)
+        ? `${p.name} dışarı atıldı… ve gerçekten ${r.name} çıktı! ${r.emoji}`
+        : `${p.name} dışarı atıldı… ama ${r.name} çıktı. ${r.emoji} Upsss.`;
+      this.log.push(`${this.round}. gün: ${p.name} oylamayla atıldı (${r.name}).`);
+    }
+    if (!eliminatedId) this.log.push(`${this.round}. gün: kimse atılmadı.`);
+    this.voteResult = { eliminatedId, tally, skipCount, text };
+    this.phase = 'voteResult';
+    this.setTimer(VOTE_RESULT_MS, () => this.afterVoteResult());
+    this.touch();
+  }
+
+  private afterVoteResult() {
+    if (this.phase !== 'voteResult') return;
+    const w = this.checkWinner();
+    if (w) return this.endGame(w);
+    this.startNight();
+  }
+
+  // ---------- kazanma ----------
+  checkWinner(): Winner | undefined {
+    const alive = this.alive;
+    const spies = alive.filter((p) => p.role === 'casus').length;
+    const monster = alive.some((p) => p.role === 'canavar');
+    const good = alive.filter((p) => !isBad(p.role)).length;
+    if (spies === 0 && !monster) return 'iyi';
+    if (monster && alive.length <= monsterWinAt(this.startCount)) return 'canavar';
+    if (spies > 0 && spies >= good + (monster ? 1 : 0)) return 'casus';
+    return undefined;
+  }
+
+  private endGame(w: Winner) {
+    this.clearTimer();
+    this.winner = w;
+    this.phase = 'ended';
+    this.log.push(WINNER_TITLE[w]);
+    this.touch();
+  }
+
+  // ---------- görünüm ----------
+  viewFor(id: string): RoomView | undefined {
+    const me = this.player(id);
+    if (!me) return undefined;
+    const revealAll = this.phase === 'ended';
+    const players: PublicPlayer[] = this.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      alive: p.alive,
+      connected: p.connected,
+      isHost: p.id === this.hostId,
+      ready: p.ready,
+      wounded: p.alive && p.wounded,
+      revealedRole: (revealAll || !p.alive) && p.role ? p.role : undefined,
+    }));
+
+    const inGame = this.phase !== 'lobby';
+    const teammateIds =
+      inGame && me.role === 'casus'
+        ? this.players.filter((p) => p.role === 'casus' && p.id !== me.id).map((p) => p.id)
+        : [];
+
+    const showMorningInfo = ['morning', 'discussion', 'vote', 'voteResult'].includes(this.phase);
+    const priv: PrivateView = {
+      id: me.id,
+      role: inGame ? me.role ?? undefined : undefined,
+      alive: me.alive,
+      silenced: showMorningInfo && this.silencedId === me.id,
+      teammateIds,
+      nightPrompt: this.phase === 'night' ? this.nightPrompt(me) : undefined,
+      nightDone: this.phase === 'night' && this.nightActions.has(me.id),
+      clue: showMorningInfo ? this.clues.get(me.id) : undefined,
+      detectiveResult:
+        showMorningInfo && this.detectiveResult?.detectiveId === me.id
+          ? { targetId: this.detectiveResult.targetId, result: this.detectiveResult.result }
+          : undefined,
+      sniffResult: showMorningInfo && this.sniffResult?.monsterId === me.id ? this.sniffResult.text : undefined,
+      myVote: this.phase === 'vote' ? this.votes.get(me.id) : undefined,
+      ready: me.ready,
+    };
+
+    const group = this.readyGroup();
+    return {
+      code: this.code,
+      phase: this.phase,
+      round: this.round,
+      players,
+      hostId: this.hostId,
+      settings: this.settings,
+      phaseEndsAt: this.phaseEndsAt,
+      serverNow: Date.now(),
+      morning: showMorningInfo ? this.morning : undefined,
+      challenge: this.phase === 'discussion' ? this.challenge : undefined,
+      voteResult: this.phase === 'voteResult' ? this.voteResult : undefined,
+      winner: this.winner,
+      winnerText: this.winner ? this.pack.winners[this.winner] : undefined,
+      monsterWinAt: monsterWinAt(this.phase === 'lobby' ? this.players.length : this.startCount),
+      votesIn: this.phase === 'vote' ? [...this.votes.keys()].filter((v) => this.player(v)?.alive).length : 0,
+      votesNeeded: this.alive.length,
+      readyCount: group.filter((p) => p.ready).length,
+      readyNeeded: group.length,
+      log: this.phase === 'ended' ? this.log : [],
+      me: priv,
+    };
+  }
+
+  authenticate(id: string, token: string) {
+    const p = this.player(id);
+    return p && p.token === token ? p : undefined;
+  }
+}
+
+export { SKIP };

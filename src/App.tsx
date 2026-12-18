@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Phase, RoomView } from '../shared/types';
+import { useSecondsLeft } from './components';
+import { clearSession, loadSession, request, saveSession, socket } from './socket';
+import { isSoundOn, play, setSoundOn, startAmbient, stopAmbient, unlockAudio, vibrate } from './sound';
+import { ROLES } from '../shared/roles';
+import { Home } from './screens/Home';
+import { Lobby } from './screens/Lobby';
+import {
+  DiscussionScreen,
+  EndScreen,
+  MorningScreen,
+  NightScreen,
+  RoleScreen,
+  VoteResultScreen,
+  VoteScreen,
+} from './screens/Game';
+
+export function App() {
+  const [view, setView] = useState<RoomView | null>(null);
+  const [connected, setConnected] = useState(socket.connected);
+  const [resuming, setResuming] = useState(!!loadSession());
+  const [toast, setToast] = useState<string | null>(null);
+  const [sound, setSound] = useState(isSoundOn());
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const offset = useRef(0);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = (m: string) => {
+    setToast(m);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  };
+
+  useEffect(() => {
+    const onState = (v: RoomView) => {
+      offset.current = v.serverNow - Date.now();
+      setView(v);
+      setResuming(false);
+    };
+    const onConnect = async () => {
+      setConnected(true);
+      const s = loadSession();
+      if (!s) return setResuming(false);
+      const res = await request('resume', s);
+      if (!res.ok) {
+        clearSession();
+        setView(null);
+        setResuming(false);
+      } else saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+    };
+    const onDisconnect = () => setConnected(false);
+    const onKicked = (m: string) => {
+      setView(null);
+      showToast(m);
+    };
+    socket.on('state', onState);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('toast', showToast);
+    socket.on('kicked', onKicked);
+    if (socket.connected) void onConnect();
+    return () => {
+      socket.off('state', onState);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('toast', showToast);
+      socket.off('kicked', onKicked);
+    };
+  }, []);
+
+  // Aşama değişiminde ses + titreşim
+  const lastPhase = useRef<Phase | null>(null);
+  useEffect(() => {
+    if (!view || view.phase === lastPhase.current) return;
+    const prev = lastPhase.current;
+    lastPhase.current = view.phase;
+    if (!prev) return; // ilk yükleme / yeniden bağlanmada çalma
+    const later = (fn: () => void, ms: number) => window.setTimeout(fn, ms);
+    switch (view.phase) {
+      case 'role':
+        play('door');
+        break;
+      case 'night':
+        play('night');
+        vibrate([200, 100, 200]);
+        break;
+      case 'morning': {
+        const m = view.morning;
+        if (m?.victimId) {
+          play('scream');
+          vibrate([100, 50, 100, 50, 400]);
+        } else if (m?.woundedId) {
+          play('wound');
+          vibrate([300, 100, 100]);
+        } else if (m?.saved) {
+          play('gasp');
+          later(() => play('heal'), 600);
+        } else play('morning');
+        if (m?.healedId) later(() => play('heal'), 1400);
+        if (m?.silencedId) later(() => play('silence'), 2200);
+        break;
+      }
+      case 'discussion':
+        play('bell');
+        break;
+      case 'vote':
+        play('heartbeat');
+        vibrate(150);
+        break;
+      case 'voteResult':
+        play('reveal');
+        vibrate(300);
+        if (view.voteResult?.eliminatedId) later(() => play('gasp'), 900);
+        break;
+      case 'ended': {
+        const myTeam = view.me.role ? ROLES[view.me.role].team : undefined;
+        play(myTeam === view.winner ? 'win' : 'lose');
+        vibrate([100, 50, 100, 50, 100]);
+        break;
+      }
+    }
+  }, [view]);
+
+  // Senaryoya özel ortam sesi: gece yüksek, gündüz kısık, lobide kapalı
+  const ambientLevel = !view ? 0 : view.phase === 'night' ? 1 : ['lobby', 'ended'].includes(view.phase) ? 0 : 0.3;
+  const scenario = view?.settings.scenario ?? 'malikane';
+  useEffect(() => {
+    startAmbient(scenario, ambientLevel);
+  }, [scenario, ambientLevel, sound]);
+  useEffect(() => () => stopAmbient(), []);
+
+  function leave() {
+    socket.emit('leave');
+    clearSession();
+    setView(null);
+    setConfirmLeave(false);
+    lastPhase.current = null;
+  }
+
+  const inRoom = !!view;
+  const night = view?.phase === 'night';
+
+  return (
+    <div className={`app ${night ? 'is-night' : ''}`} onPointerDown={unlockAudio}>
+      {inRoom && (
+        <header className="topbar">
+          <span className="topbar-code">
+            Oda <b>{view.code}</b>
+          </span>
+          <span className="topbar-actions">
+            <button
+              className="icon-btn"
+              aria-label={sound ? 'Sesi kapat' : 'Sesi aç'}
+              onClick={() => {
+                setSoundOn(!sound);
+                setSound(!sound);
+              }}
+            >
+              {sound ? '🔊' : '🔇'}
+            </button>
+            {confirmLeave ? (
+              <>
+                <button className="icon-btn danger" onClick={leave}>
+                  Çık
+                </button>
+                <button className="icon-btn" onClick={() => setConfirmLeave(false)}>
+                  Vazgeç
+                </button>
+              </>
+            ) : (
+              <button className="icon-btn" aria-label="Odadan çık" onClick={() => setConfirmLeave(true)}>
+                🚪
+              </button>
+            )}
+          </span>
+        </header>
+      )}
+
+      {!connected && <div className="offline-bar">Bağlantı koptu, yeniden bağlanılıyor…</div>}
+
+      <main>
+        {resuming ? (
+          <div className="screen center">
+            <p className="muted">Malikâneye dönülüyor…</p>
+          </div>
+        ) : view ? (
+          <Phased view={view} offset={offset.current} />
+        ) : (
+          <Home onToast={showToast} />
+        )}
+      </main>
+
+      {toast && (
+        <div className="toast" role="status" onClick={() => setToast(null)}>
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Phased({ view, offset }: { view: RoomView; offset: number }) {
+  const seconds = useSecondsLeft(view, offset);
+  const props = { view, seconds };
+  switch (view.phase) {
+    case 'lobby':
+      return <Lobby view={view} />;
+    case 'role':
+      return <RoleScreen {...props} />;
+    case 'night':
+      return <NightScreen {...props} />;
+    case 'morning':
+      return <MorningScreen {...props} />;
+    case 'discussion':
+      return <DiscussionScreen {...props} />;
+    case 'vote':
+      return <VoteScreen {...props} />;
+    case 'voteResult':
+      return <VoteResultScreen {...props} />;
+    case 'ended':
+      return <EndScreen {...props} />;
+  }
+}
