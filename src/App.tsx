@@ -81,6 +81,11 @@ export function App() {
 
   const narratorEnabled = narr ?? (view ? narratorOn(view.hostId === view.me.id) : false);
 
+  // Aşama değişince yeni ekran hep en üstten başlasın
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view?.phase, view?.round]);
+
   // Aşama değişiminde ses + titreşim
   const lastPhase = useRef<Phase | null>(null);
   useEffect(() => {
