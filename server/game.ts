@@ -25,7 +25,7 @@ const VOTE_MS = 90_000;
 const VOTE_RESULT_MS = 12_000;
 const EVENT_CHANCE = 0.35;
 /** Soytarı'nın kazanması için gereken en az oy */
-const JESTER_MIN_VOTES = 3;
+const JESTER_MIN_VOTES = 4;
 const SKIP = 'skip';
 
 interface Player {
@@ -105,9 +105,9 @@ export class Room {
   private get hard() {
     return this.settings.difficulty === 'zor';
   }
-  /** Uzun modda ilk gece kimse ölmez; Canavar sadece koklar */
+  /** Uzun modda ilk gece, kısa modda her çift gece Canavar saldıramaz; sadece koklar */
   private get sniffNight() {
-    return this.long && this.round === 1;
+    return this.long ? this.round === 1 : this.round % 2 === 0;
   }
   private get alive() {
     return this.players.filter((p) => p.alive);
@@ -372,9 +372,9 @@ export class Room {
         if (this.sniffNight) {
           return {
             kind: 'sniff',
-            title: 'İlk gece: koklama',
+            title: this.round === 1 ? 'İlk gece: koklama' : 'Dinlenme gecesi: koklama',
             description:
-              'Bu gece henüz saldıramazsın. Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
+              (this.round === 1 ? 'Bu gece henüz saldıramazsın.' : 'Bu gece yorgunsun, saldıramazsın.') + ' Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
             options: others,
             allowPass: false,
             chosen,
@@ -499,7 +499,7 @@ export class Room {
     if (detective && checkTarget) {
       const target = this.player(checkTarget)!;
       let suspicious = isBad(target.role);
-      const errorRate = this.event?.id === 'fullmoon' ? 0 : this.hard ? 0.2 : 0.1;
+      const errorRate = this.event?.id === 'fullmoon' ? 0 : this.hard ? 0.12 : 0.05;
       if (Math.random() < errorRate) suspicious = !suspicious;
       this.detectiveResult = {
         detectiveId: detective.id,
@@ -576,7 +576,7 @@ export class Room {
     } else if (saved) {
       headline = C.pick(pk.saved);
       this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
-    } else if (sniffNight) {
+    } else if (sniffNight && this.round === 1) {
       headline = C.pick(pk.firstNight);
       this.log.push(`${this.round}. gece: ilk gece, Canavar sadece etrafı kokladı.`);
     } else {
@@ -842,7 +842,7 @@ export class Room {
     const monster = alive.some((p) => p.role === 'canavar');
     const good = alive.filter((p) => !isBad(p.role)).length;
     if (spies === 0 && !monster) return 'iyi';
-    if (monster && alive.length <= monsterWinAt(this.startCount)) return 'canavar';
+    if (monster && alive.length <= monsterWinAt(this.startCount, this.long)) return 'canavar';
     if (spies > 0 && spies >= good + (monster ? 1 : 0)) return 'casus';
     return undefined;
   }
@@ -933,7 +933,7 @@ export class Room {
       voteResult: this.phase === 'voteResult' ? this.voteResult : undefined,
       winner: this.winner,
       winnerText: this.winner ? this.pack.winners[this.winner] : undefined,
-      monsterWinAt: monsterWinAt(this.phase === 'lobby' ? this.players.length : this.startCount),
+      monsterWinAt: monsterWinAt(this.phase === 'lobby' ? this.players.length : this.startCount, this.long),
       votesIn: this.phase === 'vote' ? [...this.votes.keys()].filter((v) => this.player(v)?.alive).length : 0,
       votesNeeded: this.alive.length,
       readyCount: group.filter((p) => p.ready).length,

@@ -39,7 +39,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'iyi',
     short: 'Büyüteci elinde, kafası karışık',
     description:
-      'Her gece bir kişiyi incelersin: "temiz" ya da "şüpheli" sonucu alırsın. Dikkat: büyütecin bazen yanılır (normalde 10\'da 1, zor modda 5\'te 1). Masumlarla birlikte kazanırsın.',
+      'Her gece bir kişiyi incelersin: "temiz" ya da "şüpheli" sonucu alırsın. Dikkat: büyütecin bazen yanılır (normalde 20\'de 1, zor modda 8\'de 1). Masumlarla birlikte kazanırsın.',
   },
   doktor: {
     name: 'Doktor',
@@ -63,7 +63,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'soytari',
     short: 'Herkesin kendisinden şüphelenmesini ister',
     description:
-      'Tek hedefin en az 3 oyla malikâneden atılmak! Öyle atılırsan oyunu tek başına kazanırsın ve herkesin canı sıkılır. Ama çok bariz davranırsan kimse oy vermez. Dikkat çek ama fazla değil. Ölürsen (saldırıyla) bir şey kazanmazsın.',
+      'Tek hedefin en az 4 oyla malikâneden atılmak! Öyle atılırsan oyunu tek başına kazanırsın ve herkesin canı sıkılır. Ama çok bariz davranırsan kimse oy vermez. Dikkat çek ama fazla değil. Ölürsen (saldırıyla) bir şey kazanmazsın.',
   },
 };
 
@@ -75,7 +75,8 @@ export const WINNER_TITLE: Record<Winner, string> = {
 };
 
 /** Canavar, hayatta bu kadar (veya daha az) kişi kaldığında tek başına kazanır */
-export function monsterWinAt(startCount: number): number {
+export function monsterWinAt(startCount: number, long = true): number {
+  if (!long) return startCount >= 7 ? 2 : 1; // kısa modda Canavar'ın işi daha zor
   return startCount >= 7 ? 3 : 2;
 }
 

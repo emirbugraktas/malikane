@@ -148,7 +148,7 @@ export function Rules() {
         "Canavar kim?" tahmini yapar (doğruysa +2 puan).
       </p>
       <p>
-        <b>Soytarı</b> (7+ kişide): tek hedefi en az 3 oyla atılmak. Öyle atılırsa tek başına kazanır.
+        <b>Soytarı</b> (7+ kişide): tek hedefi en az 4 oyla atılmak. Öyle atılırsa tek başına kazanır.
       </p>
       <p>
         <b>Puan:</b> Kazanan takım +3, hayatta kalan +1, Soytarı zaferi +5. Oda açık kaldıkça puanlar birikir.

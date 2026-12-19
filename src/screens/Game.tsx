@@ -229,7 +229,7 @@ function ClueReveal({ view }: { view: RoomView }) {
           <p className="det">
             🔎 Büyüteç diyor ki: <b>{nameOf(view, det.targetId)}</b> → <b className={det.result === 'temiz' ? 'ok' : 'bad'}>{det.result}</b>
             <br />
-            <small>(Büyüteç {view.settings.difficulty === 'zor' ? "5'te 1" : "10'da 1"} ihtimalle yanılır.)</small>
+            <small>(Büyüteç {view.settings.difficulty === 'zor' ? "8'de 1" : "20'de 1"} ihtimalle yanılır.)</small>
           </p>
         )}
         {sniff && <p className="det">👃 Koklama sonucu: {sniff}</p>}
