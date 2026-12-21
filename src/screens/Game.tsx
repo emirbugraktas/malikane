@@ -46,6 +46,56 @@ function ReadyButton({ view, label }: { view: RoomView; label: string }) {
   );
 }
 
+/** Vasiyet: ölünce herkese okunur. Telefonda gizlice yazılır. */
+function WillEditor({ view }: { view: RoomView }) {
+  const [text, setText] = useState(view.me.will);
+  const [saved, setSaved] = useState(true);
+  if (!view.me.alive) return null;
+  const save = () => {
+    socket.emit('will', text);
+    setSaved(true);
+    play('click');
+  };
+  return (
+    <details className="card will">
+      <summary>📜 Vasiyetin {view.me.will ? '· yazıldı' : '· boş'}</summary>
+      <p className="muted small">
+        Ölürsen ya da atılırsan herkese okunur. Bulduklarını yaz, ya da kötüysen inandırıcı bir yalan bırak.
+      </p>
+      <textarea
+        maxLength={140}
+        rows={3}
+        value={text}
+        placeholder="Örn: Dedektiftim. 1. gece Ayşe temiz çıktı."
+        onChange={(e) => {
+          setText(e.target.value);
+          setSaved(false);
+        }}
+      />
+      <button className="btn block" disabled={saved} onClick={save}>
+        {saved ? 'Kaydedildi' : 'Vasiyeti kaydet'}
+      </button>
+    </details>
+  );
+}
+
+/** Kötüler için örtü rolü */
+function BluffNote({ view, withNote }: { view: RoomView; withNote?: boolean }) {
+  const b = view.me.bluff;
+  if (!b) return null;
+  const r = ROLES[b.role];
+  return (
+    <div className="bluff">
+      <div className="fake-tag">ÖRTÜ ROLÜN</div>
+      <p>
+        Sorulursa <b>{r.emoji} {r.name}</b> olduğunu söyleyebilirsin.
+        {withNote && b.note ? '' : ' Her sabah buna uygun hazır bir sahte bilgi gelir.'}
+      </p>
+      {withNote && b.note && <p className="det">🎭 {b.note}</p>}
+    </div>
+  );
+}
+
 // ---------------- Rol ----------------
 export function RoleScreen({ view }: P) {
   const role = view.me.role ? ROLES[view.me.role] : undefined;
@@ -62,6 +112,7 @@ export function RoleScreen({ view }: P) {
             <div className="role-short">{role.short}</div>
             <p>{role.description}</p>
             {mates.length > 0 && <p className="mates">Casus arkadaşın: {mates.join(', ')}</p>}
+            <BluffNote view={view} />
           </div>
         )}
       </HoldReveal>
@@ -112,6 +163,7 @@ export function NightScreen({ view, seconds }: P) {
           </>
         )
       )}
+      <WillEditor view={view} />
       <HostSkip view={view} label="Geceyi bitir (bekleyenleri atla)" />
     </div>
   );
@@ -221,6 +273,11 @@ function MorningNews({ view }: { view: RoomView }) {
         {m.victimIds.length > 0 && (
           <p className="muted">Kaybolanların kim olduğu oyun bitince anlaşılacak.</p>
         )}
+        {m.wills.map((w) => (
+          <p key={w.id} className="will-note">
+            📜 <b>{nameOf(view, w.id)}</b> bir vasiyet bırakmış: “{w.text}”
+          </p>
+        ))}
         {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
         <p className="flavor">{m.flavor}</p>
         {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
@@ -234,7 +291,8 @@ function ClueReveal({ view }: { view: RoomView }) {
   const det = view.me.detectiveResult;
   const sniff = view.me.sniffResult;
   const watch = view.me.watchResult;
-  if (!clue && !det && !sniff && !watch) return null;
+  const bluff = view.me.bluff;
+  if (!clue && !det && !sniff && !watch && !bluff) return null;
   return (
     <HoldReveal label="Gizli ipucunu gör">
       <div className="clue">
@@ -254,6 +312,7 @@ function ClueReveal({ view }: { view: RoomView }) {
         )}
         {sniff && <p className="det">👃 Koklama sonucu: {sniff}</p>}
         {watch && <p className="det">🏮 Fener nöbeti: {watch}</p>}
+        <BluffNote view={view} withNote />
       </div>
     </HoldReveal>
   );
@@ -271,7 +330,7 @@ export function MorningScreen({ view, seconds }: P) {
       {view.me.alive ? (
         <>
           <ClueReveal view={view} />
-          <ReadyButton view={view} label="Okudum, tartışmaya hazırım" />
+          <ReadyButton view={view} label="Okudum, devam" />
         </>
       ) : (
         <>
@@ -279,8 +338,84 @@ export function MorningScreen({ view, seconds }: P) {
           <GhostGuess view={view} />
         </>
       )}
-      <HostSkip view={view} label="Beklemeden tartışmaya geç" />
+      <HostSkip view={view} label="Beklemeden devam et" />
     </div>
+  );
+}
+
+// ---------------- Gündüz görevi ----------------
+export function MissionScreen({ view, seconds }: P) {
+  const m = view.mission;
+  const mp = view.me.missionPrompt;
+  const team = (m?.teamIds ?? []).map((id) => view.players.find((p) => p.id === id)).filter((p) => !!p);
+  const choose = (c: 'help' | 'sabotage') => {
+    vibrate(30);
+    play(c === 'sabotage' ? 'heartbeat' : 'click');
+    socket.emit('mission', c);
+  };
+  return (
+    <div className="screen">
+      <div className="phase-title">
+        <span>🎯 {view.round}. gün görevi</span>
+        <Timer seconds={seconds} />
+      </div>
+      <section className="card mission">
+        <p>
+          Malikâne bir iş için ekip seçti. Ekip gizlice <b>yardım eder</b> ya da <b>sabote eder</b>. Kaç sabotaj olduğu
+          açıklanır, kimin yaptığı açıklanmaz.
+        </p>
+        <div className="heroes">
+          {team.map((p) => (
+            <div key={p.id} className="hero-token">
+              <div className="hero-face">
+                <span className="hero-avatar">{p.avatar}</span>
+              </div>
+              <b>{p.name}</b>
+            </div>
+          ))}
+        </div>
+        <p className="muted small">
+          Başarılı görev: bu gece ilk saldırı boşa gider. Sabote edilen görev: yarın sabah kimseye ipucu gelmez.
+        </p>
+      </section>
+      {mp ? (
+        <section className="card">
+          <h3>Sen ekiptesin. Telefonunu gizle.</h3>
+          <div className="choices" data-kind="mission">
+            <button className={`choice ${mp.chosen === 'help' ? 'selected' : ''}`} onClick={() => choose('help')}>
+              🤝 Yardım et
+            </button>
+            {mp.canSabotage && (
+              <button className={`choice ${mp.chosen === 'sabotage' ? 'selected' : ''}`} onClick={() => choose('sabotage')}>
+                💣 Sabote et
+              </button>
+            )}
+          </div>
+          {!mp.canSabotage && <p className="muted small">Masumlar görevi sabote edemez.</p>}
+          {mp.chosen && <p className="muted small">Seçimini değiştirebilirsin. Diğerleri bekleniyor ({m?.done}/{team.length}).</p>}
+        </section>
+      ) : (
+        <p className="center muted">Ekip karar veriyor… ({m?.done ?? 0}/{team.length})</p>
+      )}
+      {view.me.alive && <ClueReveal view={view} />}
+      {!view.me.alive && <GhostGuess view={view} />}
+      <HostSkip view={view} label="Görevi şimdi bitir" />
+    </div>
+  );
+}
+
+function MissionResult({ view }: { view: RoomView }) {
+  const r = view.mission?.result;
+  if (!r) return null;
+  return (
+    <section className={`card mission-result ${r.success ? 'ok' : 'bad'}`}>
+      <div className="muted small">
+        🎯 Görev ekibi: {view.mission!.teamIds.map((id) => nameOf(view, id)).join(', ')}
+      </div>
+      <p>
+        {r.success ? '🔒' : '💣'} {r.text}
+      </p>
+    </section>
   );
 }
 
@@ -293,6 +428,7 @@ export function DiscussionScreen({ view, seconds }: P) {
         <span>🗣️ Dedikodu saati</span>
       </div>
       <Timer seconds={seconds} big />
+      <MissionResult view={view} />
       {silenced && <div className="silenced-big">🤐 SUSTURULDUN<br /><small>Bu tur konuşamazsın. Mimik serbest.</small></div>}
       {!view.me.alive && <GhostBanner />}
       {view.challenge && (
@@ -383,6 +519,11 @@ export function VoteResultScreen({ view }: P) {
       <section className={`card result ${r.eliminatedId ? 'out' : ''}`}>
         {r.eliminatedId && <div className="result-avatar">{view.players.find((p) => p.id === r.eliminatedId)?.avatar}</div>}
         <p className="headline">{r.text}</p>
+        {r.will && (
+          <p className="will-note">
+            📜 Vasiyeti: “{r.will}”
+          </p>
+        )}
       </section>
       <section className="card">
         <h3>Oylar</h3>
@@ -400,6 +541,23 @@ export function VoteResultScreen({ view }: P) {
         {r.tally.length === 0 && r.skipCount === 0 && <p className="muted">Hiç oy yok.</p>}
       </section>
       <p className="center muted">Gece yaklaşıyor…</p>
+    </div>
+  );
+}
+
+function TimelineBlock({ title, items }: { title: string; items: RoomView['timeline'][number]['night'] }) {
+  if (!items.length) return null;
+  return (
+    <div className="tl-block">
+      <div className="tl-title">{title}</div>
+      <ul>
+        {items.map((it, i) => (
+          <li key={i} className={it.bad ? 'tl-bad' : ''} style={{ ['--i' as string]: i }}>
+            <span className="tl-icon">{it.icon}</span>
+            <span>{it.text}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -446,15 +604,30 @@ export function EndScreen({ view }: P) {
           ))}
         </div>
       </section>
-      {view.log.length > 0 && (
+      {view.timeline.length > 0 ? (
         <section className="card">
-          <h3>Gecenin hikâyesi</h3>
-          <ol className="log">
-            {view.log.map((l, i) => (
-              <li key={i}>{l}</li>
+          <h3>Meğer neler olmuş…</h3>
+          <div className="timeline">
+            {view.timeline.map((d) => (
+              <div key={d.round} className="tl-day">
+                <TimelineBlock title={`🌙 ${d.round}. gece`} items={d.night} />
+                <TimelineBlock title={`🎯 ${d.round}. gün görevi`} items={d.mission} />
+                <TimelineBlock title={`🗳️ ${d.round}. gün oylaması`} items={d.vote} />
+              </div>
             ))}
-          </ol>
+          </div>
         </section>
+      ) : (
+        view.log.length > 0 && (
+          <section className="card">
+            <h3>Gecenin hikâyesi</h3>
+            <ol className="log">
+              {view.log.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ol>
+          </section>
+        )
       )}
       {isHost ? (
         <>

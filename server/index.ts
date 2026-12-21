@@ -138,6 +138,8 @@ io.on('connection', (socket) => {
   act('force', (r, id) => r.forceAdvance(id));
   act('lobby', (r, id) => r.backToLobby(id));
   act('guess', (r, id, target: string) => r.setGuess(id, String(target)));
+  act('will', (r, id, text: string) => r.setWill(id, String(text ?? '')));
+  act('mission', (r, id, choice: string) => r.missionAction(id, String(choice)));
 
   socket.on('disconnect', () => {
     const { room, playerId } = ctx;

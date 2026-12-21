@@ -133,7 +133,13 @@ export function Rules() {
         </li>
         <li>
           <b>Sabah:</b> Olay duyurulur. Herkese gizli bir ipucu gelir. Masumların ipuçları doğrudur; casus ve
-          canavarınki sahtedir.
+          canavarınki sahtedir. Casus ve Canavar'a bir de örtü rolü verilir: iddia ederlerse diye her sabah buna
+          uygun hazır bir sahte bilgi gelir.
+        </li>
+        <li>
+          <b>Görev (açıksa):</b> Rastgele 2-3 kişilik bir ekip gizlice yardım eder ya da sabote eder (sadece kötüler
+          ve Soytarı sabote edebilir). Kaç sabotaj olduğu açıklanır. Başarılı görev o gecenin ilk saldırısını
+          engeller, sabote edilen görev ertesi sabahın ipuçlarını yok eder.
         </li>
         <li>
           <b>Tartışma:</b> İpuçlarını paylaşın, blöf yapın, uygulamanın meydan okumasına uyun. Susturulan kişi
@@ -141,6 +147,13 @@ export function Rules() {
         </li>
         <li>
           <b>Oylama:</b> Gizli oy. En çok oyu alan atılır; rolü oyun bitene kadar gizli kalır (ölenlerinki de). Eşitlikte kimse atılmaz.
+        </li>
+        <li>
+          <b>Vasiyet:</b> Gece ekranında kısa bir not yazabilirsin. Ölürsen ya da atılırsan herkese okunur.
+        </li>
+        <li>
+          <b>Oyun sonu:</b> Bütün roller açılır ve "Meğer neler olmuş…" çizelgesinde her gece kim kime ne yaptı,
+          görevde kim sabote etti, kim kime oy verdi gösterilir.
         </li>
       </ol>
       <p>

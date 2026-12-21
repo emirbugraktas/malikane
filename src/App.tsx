@@ -10,6 +10,7 @@ import { Lobby } from './screens/Lobby';
 import {
   DiscussionScreen,
   EndScreen,
+  MissionScreen,
   MorningScreen,
   NightScreen,
   RoleScreen,
@@ -126,8 +127,14 @@ export function App() {
         if (m?.silencedId) later(() => play('silence'), 2200);
         break;
       }
+      case 'mission':
+        play('click');
+        vibrate(80);
+        say('Gündüz görevi. Seçilen ekip gizlice karar versin.');
+        break;
       case 'discussion':
         play('bell');
+        if (view.mission?.result) say(view.mission.result.text);
         if (view.challenge) say(`Tartışma başlasın. ${view.challenge}`);
         break;
       case 'vote':
@@ -275,6 +282,8 @@ function Phased({ view, offset }: { view: RoomView; offset: number }) {
       return <NightScreen {...props} />;
     case 'morning':
       return <MorningScreen {...props} />;
+    case 'mission':
+      return <MissionScreen {...props} />;
     case 'discussion':
       return <DiscussionScreen {...props} />;
     case 'vote':
