@@ -416,7 +416,8 @@ p {
   font-weight: 600;
 }
 input,
-select {
+select,
+textarea {
   background: var(--bg);
   border: var(--border-w) solid var(--line);
   border-radius: 14px;
@@ -425,7 +426,8 @@ select {
   width: 100%;
 }
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
@@ -1599,6 +1601,110 @@ select:focus {
 .guess.selected {
   background: var(--ghost);
   color: #fff;
+}
+
+/* ---------- vasiyet ---------- */
+.will summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.will[open] summary {
+  margin-bottom: 8px;
+}
+.will textarea {
+  resize: none;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  margin-bottom: 10px;
+}
+.will-note {
+  border-left: 4px solid var(--accent);
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-radius: 0 10px 10px 0;
+  font-style: italic;
+}
+
+/* ---------- örtü rolü ---------- */
+.bluff {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--line);
+  text-align: left;
+}
+
+/* ---------- gündüz görevi ---------- */
+.mission .heroes {
+  justify-content: center;
+}
+.mission-result {
+  border-width: 3px;
+}
+.mission-result.ok {
+  border-color: var(--good);
+}
+.mission-result.bad {
+  border-color: var(--blood);
+  transform: rotate(0.5deg);
+}
+.mission-result p {
+  font-family: var(--head);
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+
+/* ---------- oyun sonu zaman çizelgesi ---------- */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tl-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+}
+.tl-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+.tl-block ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tl-block li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.92rem;
+  animation: tl-in 0.35s var(--ease-pop) both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+.tl-icon {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+}
+.tl-bad {
+  color: var(--blood);
+  font-weight: 600;
+}
+@keyframes tl-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

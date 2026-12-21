@@ -134,7 +134,7 @@ export function Lobby({ view }: { view: RoomView }) {
           ⚙️ Oyun ayarları
           <small>
             {s.length === 'uzun' ? 'Uzun' : 'Kısa'} · {s.difficulty === 'zor' ? 'Zor' : 'Normal'} ·{' '}
-            {Math.round((s.discussionSec / 60) * 10) / 10} dk tartışma
+            {Math.round((s.discussionSec / 60) * 10) / 10} dk tartışma{s.missions === 'acik' ? ' · görevli' : ''}
           </small>
         </summary>
         <div className="field">
@@ -145,7 +145,7 @@ export function Lobby({ view }: { view: RoomView }) {
             onChange={(length) => set({ length })}
             options={[
               { id: 'kisa', label: 'Kısa', hint: 'Saldırı direkt öldürür' },
-              { id: 'uzun', label: 'Uzun', hint: 'İlk gece güvenli, ilk saldırı yaralar' },
+              { id: 'uzun', label: 'Uzun', hint: 'İlk saldırı yaralar, ikincisi öldürür' },
             ]}
           />
         </div>
@@ -158,6 +158,18 @@ export function Lobby({ view }: { view: RoomView }) {
             options={[
               { id: 'normal', label: 'Normal', hint: 'Net ipuçları' },
               { id: 'zor', label: 'Zor', hint: 'Belirsiz ipuçları, sık yanılan büyüteç' },
+            ]}
+          />
+        </div>
+        <div className="field">
+          <span>Gündüz görevi</span>
+          <Segmented
+            value={s.missions}
+            disabled={!isHost}
+            onChange={(missions) => set({ missions })}
+            options={[
+              { id: 'acik', label: 'Açık', hint: 'Her gün rastgele bir ekip gizlice yardım eder ya da sabote eder' },
+              { id: 'kapali', label: 'Kapalı', hint: 'Sabahtan doğrudan tartışmaya geçilir' },
             ]}
           />
         </div>

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type {
   ClueCard,
+  MissionInfo,
   MorningInfo,
   NightEvent,
   NightPrompt,
@@ -10,6 +11,7 @@ import type {
   Role,
   RoomView,
   Settings,
+  TimelineDay,
   VoteResultInfo,
   Winner,
 } from '../shared/types';
@@ -23,9 +25,11 @@ const NIGHT_MS = 60_000;
 const MORNING_MS = 90_000;
 const VOTE_MS = 90_000;
 const VOTE_RESULT_MS = 12_000;
+const MISSION_MS = 30_000;
+const WILL_MAX = 140;
 const EVENT_CHANCE = 0.35;
 /** Soytarı'nın kazanması için gereken en az oy */
-const JESTER_MIN_VOTES = 3;
+const JESTER_MIN_VOTES = 4;
 const SKIP = 'skip';
 
 interface Player {
@@ -45,6 +49,10 @@ interface Player {
   gain: number;
   /** Hayaletin "Canavar kim?" tahmini */
   guess?: string;
+  /** Vasiyet: ölünce herkese okunur */
+  will: string;
+  /** Kötüler için örtü rolü (blöf) */
+  cover?: Role;
 }
 
 type ClueText = Omit<ClueCard, 'markedFake'>;
@@ -66,7 +74,7 @@ export class Room {
   players: Player[] = [];
   phase: Phase = 'lobby';
   round = 0;
-  settings: Settings = { discussionSec: 210, scenario: 'malikane', length: 'uzun', difficulty: 'zor' };
+  settings: Settings = { discussionSec: 210, scenario: 'malikane', length: 'uzun', difficulty: 'zor', missions: 'acik' };
   phaseEndsAt?: number;
   lastActivity = Date.now();
 
@@ -90,6 +98,15 @@ export class Room {
   private usedChallenges = new Set<string>();
   private winner?: Winner;
   private log: string[] = [];
+  private timeline: TimelineDay[] = [];
+  private bluffNotes = new Map<string, string>();
+  private missionTeam: string[] = [];
+  private missionChoices = new Map<string, 'help' | 'sabotage'>();
+  private missionResult?: MissionInfo['result'];
+  /** Başarılı görev: bu gecenin ilk saldırısı boşa gider */
+  private lockdown = false;
+  /** Sabote edilen görev: ertesi sabah ipucu yok */
+  private fuseOut = false;
 
   constructor(code: string, private onChange: (room: Room) => void) {
     this.code = code;
@@ -105,9 +122,30 @@ export class Room {
   private get hard() {
     return this.settings.difficulty === 'zor';
   }
-  /** Uzun modda ilk gece kimse ölmez; Canavar sadece koklar */
+  /** Kısa modda her çift gece Canavar dinlenir ve sadece koklar. Uzun modda hep saldırır (ilk gece dahil). */
   private get sniffNight() {
-    return this.long && this.round === 1;
+    return this.long ? false : this.round % 2 === 0;
+  }
+  /** Casusun gecelik seçimi: `silence:ID`, `bite:ID`, `self` ya da `none` */
+  private casusAct(raw?: string): { mode: 'silence' | 'bite' | 'self' | 'none'; target?: string } {
+    if (!raw || raw === SKIP || raw === 'none') return { mode: 'none' };
+    if (raw === 'self') return { mode: 'self' };
+    const [m, t] = raw.split(':');
+    if ((m === 'silence' || m === 'bite') && t) return { mode: m, target: t };
+    return { mode: 'none' };
+  }
+  /** Zaman çizelgesinde bu turun kaydı */
+  private day(): TimelineDay {
+    let d = this.timeline.find((x) => x.round === this.round);
+    if (!d) {
+      d = { round: this.round, night: [], mission: [], vote: [] };
+      this.timeline.push(d);
+    }
+    return d;
+  }
+  /** Zaman çizelgesi için "isim (rol)" */
+  private who(p: Player) {
+    return p.role ? `${p.name} (${ROLES[p.role].name})` : p.name;
   }
   private get alive() {
     return this.players.filter((p) => p.alive);
@@ -164,6 +202,7 @@ export class Room {
       prevRole: null,
       score: 0,
       gain: 0,
+      will: '',
     };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
@@ -206,6 +245,7 @@ export class Room {
     if (s.scenario && SCENARIOS.some((x) => x.id === s.scenario)) this.settings.scenario = s.scenario;
     if (s.length === 'kisa' || s.length === 'uzun') this.settings.length = s.length;
     if (s.difficulty === 'normal' || s.difficulty === 'zor') this.settings.difficulty = s.difficulty;
+    if (s.missions === 'acik' || s.missions === 'kapali') this.settings.missions = s.missions;
     this.touch();
   }
 
@@ -241,7 +281,19 @@ export class Room {
       p.ready = false;
       p.gain = 0;
       p.guess = undefined;
+      p.will = '';
+      p.cover = undefined;
     });
+    // Örtü rolleri: kötüler oyunda gerçekten olan bir iyi rolü iddia edebilsin (mümkünse farklı roller)
+    const coverPool = (['dedektif', 'doktor', 'bekci', 'misafir'] as Role[]).filter((r) => roles.includes(r));
+    const usedCovers = new Set<Role>();
+    for (const p of shuffle(this.players)) {
+      if (!isBad(p.role) || !coverPool.length) continue;
+      let opts = coverPool.filter((r) => !usedCovers.has(r));
+      if (!opts.length) opts = coverPool;
+      p.cover = C.pick(opts);
+      usedCovers.add(p.cover);
+    }
     this.startCount = n;
     this.round = 0;
     this.event = undefined;
@@ -261,6 +313,13 @@ export class Room {
     this.sniffResult = undefined;
     const meta = SCENARIOS.find((s) => s.id === this.settings.scenario)!;
     this.log = [meta.intro];
+    this.timeline = [];
+    this.bluffNotes.clear();
+    this.missionTeam = [];
+    this.missionChoices.clear();
+    this.missionResult = undefined;
+    this.lockdown = false;
+    this.fuseOut = false;
     this.phase = 'role';
     this.clearTimer();
     this.touch();
@@ -302,7 +361,9 @@ export class Room {
       case 'night':
         return this.resolveNight();
       case 'morning':
-        return this.startDiscussion();
+        return this.afterMorning();
+      case 'mission':
+        return this.resolveMission();
       case 'discussion':
         return this.startVote();
       case 'vote':
@@ -323,8 +384,11 @@ export class Room {
       const group = this.readyGroup();
       if (group.length > 0 && group.every((p) => p.ready)) {
         if (this.phase === 'role') this.startNight();
-        else this.startDiscussion();
+        else this.afterMorning();
       }
+    } else if (this.phase === 'mission') {
+      const needed = this.missionTeam.map((id) => this.player(id)!).filter((p) => p.connected);
+      if (needed.every((p) => this.missionChoices.has(p.id))) this.resolveMission();
     } else if (this.phase === 'night') {
       const needed = this.players.filter((p) => p.connected);
       if (needed.length > 0 && needed.every((p) => this.nightActions.has(p.id))) this.resolveNight();
@@ -372,9 +436,9 @@ export class Room {
         if (this.sniffNight) {
           return {
             kind: 'sniff',
-            title: 'İlk gece: koklama',
+            title: 'Dinlenme gecesi: koklama',
             description:
-              'Bu gece henüz saldıramazsın. Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
+              'Bu gece yorgunsun, saldıramazsın. Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
             options: others,
             allowPass: false,
             chosen,
@@ -394,16 +458,30 @@ export class Room {
         };
       case 'casus': {
         const mates = this.alive.filter((x) => x.role === 'casus' && x.id !== p.id);
+        const mateIds = new Set(mates.map((m) => m.id));
+        const describe = (raw?: string) => {
+          const a = this.casusAct(raw);
+          if (a.mode === 'none') return 'kimseyi susturmuyor';
+          if (a.mode === 'self') return 'kendini susturuyor';
+          return `${this.name(a.target)} ${a.mode === 'bite' ? '(ısırık)' : '(susturma)'}`;
+        };
         return {
           kind: 'silence',
-          title: 'Susturma operasyonu',
-          description: 'Yarın tartışmada kimin ağzı kapansın?',
-          options: others,
+          title: 'Casus gecesi',
+          description: this.long
+            ? 'Birini sustur (yarın tartışmada konuşamaz) ya da ısır (Canavar gibi: ilk ısırık yaralar, yaralıya ikinci ısırık öldürür; Doktor korursa boşa gider). Kendini susturabilir ya da kimseyi susturmayabilirsin.'
+            : 'Birini sustur (yarın tartışmada konuşamaz) ya da ısır (Doktor korumazsa ölür). Kendini susturabilir ya da kimseyi susturmayabilirsin.',
+          options: [
+            ...others.map((o) => ({ id: `silence:${o.id}`, label: o.label })),
+            ...others.filter((o) => !mateIds.has(o.id)).map((o) => ({ id: `bite:${o.id}`, label: o.label })),
+            { id: 'self', label: 'Kendimi sustur' },
+            { id: 'none', label: 'Kimseyi susturma' },
+          ],
           allowPass: false,
           chosen,
           teamChoices: mates
             .filter((m) => this.nightActions.has(m.id))
-            .map((m) => ({ name: m.name, target: this.name(this.nightActions.get(m.id)) })),
+            .map((m) => ({ name: m.name, target: describe(this.nightActions.get(m.id)) })),
         };
       }
       case 'dedektif':
@@ -474,14 +552,69 @@ export class Room {
 
     const monsterPick = this.actionOf('canavar');
     const storm = this.event?.id === 'storm';
-    const killTarget = sniffNight || storm ? undefined : monsterPick;
     const protectTarget = this.actionOf('doktor');
-    const silenceTarget = this.actionOf('casus');
+    // Casus eylemleri: susturma (kendini de olabilir) ve ısırma. Gece en fazla bir ısırık atılır.
+    const spyActs = this.alive
+      .filter((p) => p.role === 'casus')
+      .map((p) => ({ spy: p, act: this.casusAct(this.nightActions.get(p.id)) }));
+    const silencers = spyActs
+      .filter((x) => x.act.mode === 'silence' || x.act.mode === 'self')
+      .map((x) => (x.act.mode === 'self' ? x.spy.id : x.act.target!));
+    const silenceTarget = silencers.length ? C.pick(silencers) : undefined;
+    const biters = spyActs.filter((x) => x.act.mode === 'bite').map((x) => x.act.target!);
+    const biteTarget = biters.length ? C.pick(biters) : undefined;
     const checkTarget = this.actionOf('dedektif');
     const detective = this.alive.find((p) => p.role === 'dedektif');
     const monster = this.alive.find((p) => p.role === 'canavar');
     const watcher = this.alive.find((p) => p.role === 'bekci');
     const watchTarget = this.actionOf('bekci');
+
+    // Zaman çizelgesi: gecenin hamleleri (ölümlerden önce kaydedilir)
+    const story = this.day().night;
+    for (const p of this.alive) {
+      const raw = this.nightActions.get(p.id);
+      if (!raw || raw === SKIP) continue;
+      const w = this.who(p);
+      switch (p.role) {
+        case 'canavar':
+          story.push({
+            icon: sniffNight ? '👃' : '👹',
+            bad: true,
+            text: sniffNight
+              ? `${w} → kokladı: ${this.name(raw)}`
+              : storm
+              ? `${w} → fırtınada dışarı çıkamadı (hedefi: ${this.name(raw)})`
+              : `${w} → saldırdı: ${this.name(raw)}`,
+          });
+          break;
+        case 'casus': {
+          const a = this.casusAct(raw);
+          const t =
+            a.mode === 'bite'
+              ? `ısırmak istedi: ${this.name(a.target)}`
+              : a.mode === 'silence'
+              ? `susturmak istedi: ${this.name(a.target)}`
+              : a.mode === 'self'
+              ? 'kendini susturmak istedi'
+              : 'kimseyi susturmadı';
+          story.push({ icon: a.mode === 'bite' ? '🦷' : '🤐', bad: true, text: `${w} → ${t}` });
+          break;
+        }
+        case 'doktor':
+          story.push({ icon: '🩺', text: `${w} → korudu: ${this.name(raw)}` });
+          break;
+        case 'dedektif':
+          story.push({ icon: '🔎', text: `${w} → inceledi: ${this.name(raw)}` });
+          break;
+        case 'bekci':
+          story.push({ icon: '🏮', text: `${w} → kapısını gözledi: ${this.name(raw)}` });
+          break;
+      }
+    }
+    for (const g of this.ghosts) {
+      const raw = this.nightActions.get(g.id);
+      if (raw && raw !== SKIP) story.push({ icon: '👻', text: `${this.who(g)} → ipucunu bozdu: ${this.name(raw)}` });
+    }
 
     // Canavarın koklaması
     this.sniffResult = undefined;
@@ -499,13 +632,17 @@ export class Room {
     if (detective && checkTarget) {
       const target = this.player(checkTarget)!;
       let suspicious = isBad(target.role);
-      const errorRate = this.event?.id === 'fullmoon' ? 0 : this.hard ? 0.2 : 0.1;
+      const errorRate = this.event?.id === 'fullmoon' ? 0 : this.hard ? 0.12 : 0.05;
       if (Math.random() < errorRate) suspicious = !suspicious;
       this.detectiveResult = {
         detectiveId: detective.id,
         targetId: checkTarget,
         result: suspicious ? 'şüpheli' : 'temiz',
       };
+      story.push({
+        icon: '🔎',
+        text: `Büyüteç sonucu: ${target.name} → ${suspicious ? 'şüpheli' : 'temiz'}${suspicious !== isBad(target.role) ? ' (büyüteç yanıldı)' : ''}`,
+      });
     }
 
     // Bekçinin gözlemi
@@ -516,6 +653,7 @@ export class Room {
         if (a.id === watcher.id || a.id === t.id) return false;
         if (!['canavar', 'doktor', 'dedektif', 'casus'].includes(a.role ?? '')) return false;
         if (a.role === 'canavar' && storm) return false;
+        if (a.role === 'casus') return this.casusAct(this.nightActions.get(a.id)).target === t.id;
         return this.nightActions.get(a.id) === t.id;
       });
       let text: string;
@@ -537,64 +675,100 @@ export class Room {
       this.watchResult = { watcherId: watcher.id, text };
     }
 
-    // Saldırı ve iyileştirme
-    let victimId: string | undefined;
-    let woundedId: string | undefined;
+    // Saldırı ve iyileştirme (Canavarın saldırısı ve casusun ısırığı)
+    const victimIds: string[] = [];
+    const woundedIds: string[] = [];
     let healedId: string | undefined;
     let saved = false;
-    if (killTarget) {
-      const t = this.player(killTarget)!;
-      if (killTarget === protectTarget) saved = true;
+    let blocked = false;
+    const lockdown = this.lockdown;
+    this.lockdown = false;
+    const attacks = [storm ? undefined : sniffNight ? undefined : monsterPick, biteTarget];
+    for (const targetId of attacks) {
+      if (!targetId) continue;
+      const t = this.player(targetId);
+      if (!t || !t.alive) continue;
+      if (lockdown && !blocked) blocked = true;
+      else if (targetId === protectTarget) saved = true;
       else if (this.long && !t.wounded) {
         t.wounded = true;
-        woundedId = t.id;
+        woundedIds.push(t.id);
       } else {
         t.alive = false;
-        victimId = t.id;
+        victimIds.push(t.id);
+        const wi = woundedIds.indexOf(t.id);
+        if (wi >= 0) woundedIds.splice(wi, 1);
       }
     }
     if (protectTarget) {
       const t = this.player(protectTarget);
-      if (t?.alive && t.wounded && t.id !== woundedId) {
+      if (t?.alive && t.wounded && !woundedIds.includes(t.id)) {
         t.wounded = false;
         healedId = t.id;
       }
     }
+    const victimId = victimIds[0];
+    const woundedId = woundedIds[0];
 
-    this.silencedId = silenceTarget && silenceTarget !== victimId ? silenceTarget : undefined;
+    this.silencedId = silenceTarget && !victimIds.includes(silenceTarget) ? silenceTarget : undefined;
 
     let headline: string;
     if (victimId) {
       headline = fill(C.pick(pk.victim), { name: this.name(victimId) });
-      this.log.push(`${this.round}. gece: ${this.name(victimId)} kayboldu (${ROLES[this.player(victimId)!.role!].name}).`);
     } else if (woundedId) {
       headline = fill(C.pick(pk.wounded), { name: this.name(woundedId) });
-      this.log.push(`${this.round}. gece: ${this.name(woundedId)} saldırıya uğradı ve yaralandı.`);
     } else if (storm) {
       headline = 'Fırtına bütün gece uludu. Kimse dışarı çıkamadı, kimse kaybolmadı.';
       this.log.push(`${this.round}. gece: fırtına yüzünden saldırı olmadı.`);
+    } else if (blocked && !saved) {
+      headline = 'Kilitli kapılar işe yaradı: gece biri kapıları zorladı ama içeri giremedi.';
+      this.log.push(`${this.round}. gece: kilitli kapılar bir saldırıyı durdurdu.`);
     } else if (saved) {
       headline = C.pick(pk.saved);
       this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
-    } else if (sniffNight) {
-      headline = C.pick(pk.firstNight);
-      this.log.push(`${this.round}. gece: ilk gece, Canavar sadece etrafı kokladı.`);
     } else {
       headline = C.pick(pk.quiet);
       this.log.push(`${this.round}. gece: sessiz geçti.`);
     }
+    for (const id of victimIds) {
+      this.log.push(`${this.round}. gece: ${this.name(id)} kayboldu (${ROLES[this.player(id)!.role!].name}).`);
+      if (id !== victimId) headline += ` Bir kayıp daha: ${this.name(id)}.`;
+    }
+    for (const id of woundedIds) {
+      this.log.push(`${this.round}. gece: ${this.name(id)} saldırıya uğradı ve yaralandı.`);
+      if (victimId || id !== woundedId) headline += ` Yaralanan da var: ${this.name(id)} 🩹.`;
+    }
+    if (saved && (victimId || woundedId)) {
+      headline += ' Doktor bir saldırıyı engelledi.';
+      this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
+    }
+    if (blocked && (victimId || woundedId || saved)) headline += ' Kilitli kapılar bir saldırıyı durdurdu.';
     if (healedId) this.log.push(`${this.round}. gece: ${this.name(healedId)} iyileşti.`);
+
+    for (const id of victimIds) story.push({ icon: '💀', text: `${this.who(this.player(id)!)} öldü` });
+    for (const id of woundedIds) story.push({ icon: '🩹', text: `${this.who(this.player(id)!)} yaralandı` });
+    if (blocked) story.push({ icon: '🔒', text: 'Kilitli kapılar bir saldırıyı durdurdu' });
+    if (saved) story.push({ icon: '🛡️', text: 'Doktor bir saldırıyı engelledi' });
+    if (healedId) story.push({ icon: '✨', text: `${this.who(this.player(healedId)!)} iyileşti` });
+    if (this.silencedId) story.push({ icon: '🤐', text: `${this.who(this.player(this.silencedId)!)} susturuldu` });
+    if (!story.length) story.push({ icon: '🌙', text: 'Sessiz bir gece' });
 
     this.morning = {
       headline,
       flavor: C.pick(pk.morning),
       victimId,
       woundedId,
+      victimIds,
+      woundedIds,
       healedId,
       healedText: healedId ? fill(C.pick(pk.healed), { name: this.name(healedId) }) : undefined,
       saved,
       silencedId: this.silencedId,
       silencedText: this.silencedId ? fill(C.pick(pk.silence), { name: this.name(this.silencedId) }) : undefined,
+      wills: victimIds
+        .map((id) => this.player(id)!)
+        .filter((p) => p.will)
+        .map((p) => ({ id: p.id, text: p.will })),
     };
 
     // Hayaletlerin bozduğu ipuçları
@@ -603,25 +777,32 @@ export class Room {
       const t = this.nightActions.get(g.id);
       if (t && t !== SKIP) ghostTargets.add(t);
     }
-    this.makeClues(ghostTargets);
+    const fuse = this.fuseOut;
+    this.fuseOut = false;
+    this.makeClues(ghostTargets, fuse);
+    this.makeBluffs();
 
     const w = this.checkWinner();
     if (w) return this.endGame(w);
 
     this.phase = 'morning';
     this.players.forEach((p) => (p.ready = false));
-    this.setTimer(MORNING_MS, () => this.startDiscussion());
+    this.setTimer(MORNING_MS, () => this.afterMorning());
     this.touch();
   }
 
   // ---------- ipuçları ----------
-  private makeClues(ghostTargets: Set<string>) {
+  private makeClues(ghostTargets: Set<string>, fuse = false) {
     this.clues.clear();
-    if (this.event?.id === 'blackout') {
+    if (this.event?.id === 'blackout' || fuse) {
       for (const p of this.alive) {
         this.clues.set(p.id, {
-          flavor: 'Elektrikler kesikti. Karanlıkta kimse hiçbir şey göremedi.',
-          meaning: 'Bu sabah ipucu yok. Konuşarak çözmeniz gerekecek.',
+          flavor: fuse
+            ? 'Sigortalar atılmıştı. Malikâne karanlıktaydı, kimse hiçbir şey göremedi.'
+            : 'Elektrikler kesikti. Karanlıkta kimse hiçbir şey göremedi.',
+          meaning: fuse
+            ? 'Dünkü görev sabote edildiği için bu sabah ipucu yok.'
+            : 'Bu sabah ipucu yok. Konuşarak çözmeniz gerekecek.',
           markedFake: false,
         });
       }
@@ -729,9 +910,115 @@ export class Room {
     return C.pick(options)();
   }
 
+  /** Kötülere örtü rollerine uygun hazır bir sahte bilgi */
+  private makeBluffs() {
+    this.bluffNotes.clear();
+    for (const p of this.alive) {
+      if (!isBad(p.role) || !p.cover) continue;
+      const others = this.alive.filter((o) => o.id !== p.id);
+      const goods = others.filter((o) => !isBad(o.role));
+      // Canavar kimseyi tanımaz; casuslar birbirini tanır
+      const mates = p.role === 'casus' ? others.filter((o) => o.role === 'casus') : [];
+      let note: string | undefined;
+      switch (p.cover) {
+        case 'dedektif':
+          if (mates.length && Math.random() < 0.4) note = `Büyüteç dersen: ${C.pick(mates).name} → temiz`;
+          else if (goods.length) note = `Büyüteç dersen: ${C.pick(goods).name} → şüpheli`;
+          break;
+        case 'doktor':
+          if (others.length) note = `Doktor dersen: dün gece korudun → ${C.pick(others).name}`;
+          break;
+        case 'bekci': {
+          const target = others.length ? C.pick(others) : undefined;
+          const visitors = goods.filter((g) => g.id !== target?.id);
+          if (target && visitors.length) note = `Fener dersen: ${target.name} kapısına gece ${C.pick(visitors).name} uğradı`;
+          break;
+        }
+        default:
+          note = 'Misafir dersen: sahte ipucunu kendi gözlemin gibi anlat.';
+      }
+      if (note) this.bluffNotes.set(p.id, note);
+    }
+  }
+
+  // ---------- vasiyet ----------
+  setWill(id: string, text: string) {
+    const p = this.player(id);
+    if (!p) return;
+    if (!p.alive) throw new GameError('Hayaletler vasiyet değiştiremez.');
+    if (this.phase === 'lobby' || this.phase === 'ended') throw new GameError('Şu an vasiyet yazılamaz.');
+    p.will = text.replace(/\s+/g, ' ').trim().slice(0, WILL_MAX);
+    this.touch();
+  }
+
+  // ---------- gündüz görevi ----------
+  private afterMorning() {
+    if (this.phase !== 'morning') return;
+    this.missionTeam = [];
+    this.missionResult = undefined;
+    if (this.settings.missions === 'acik' && this.alive.length >= 3) return this.startMission();
+    this.startDiscussion();
+  }
+
+  private canSabotage(p: Player) {
+    return isBad(p.role) || p.role === 'soytari';
+  }
+
+  private startMission() {
+    this.phase = 'mission';
+    const size = this.alive.length <= 5 ? 2 : 3;
+    this.missionTeam = shuffle(this.alive)
+      .slice(0, size)
+      .map((p) => p.id);
+    this.missionChoices.clear();
+    this.missionResult = undefined;
+    this.players.forEach((p) => (p.ready = false));
+    this.day().mission.push({ icon: '🎯', text: `Görev ekibi: ${this.missionTeam.map((id) => this.name(id)).join(', ')}` });
+    this.setTimer(MISSION_MS, () => this.resolveMission());
+    this.touch();
+    this.checkAutoAdvance();
+  }
+
+  missionAction(id: string, choice: string) {
+    // Süre bitiminde gelen geç seçim sessizce yok sayılır
+    if (this.phase !== 'mission') return;
+    if (!this.missionTeam.includes(id)) throw new GameError('Görev ekibinde değilsin.');
+    const p = this.player(id)!;
+    if (choice !== 'help' && choice !== 'sabotage') throw new GameError('Geçersiz seçim.');
+    if (choice === 'sabotage' && !this.canSabotage(p)) throw new GameError('Sen görevi sabote edemezsin.');
+    this.missionChoices.set(id, choice);
+    this.touch();
+    this.checkAutoAdvance();
+  }
+
+  private resolveMission() {
+    if (this.phase !== 'mission') return;
+    this.clearTimer();
+    // Seçim yapmayan ekip üyesi yardım etmiş sayılır
+    const sabotages = this.missionTeam.filter((id) => this.missionChoices.get(id) === 'sabotage').length;
+    const success = sabotages === 0;
+    if (success) this.lockdown = true;
+    else this.fuseOut = true;
+    const text = success
+      ? 'Görev başarılı! Kapılar kilitlendi: bu gece ilk saldırı boşa gidecek.'
+      : `Görev sabote edildi! Ekipte ${sabotages} sabotaj var. Sigortalar atıldı: yarın sabah kimseye ipucu gelmeyecek.`;
+    this.missionResult = { sabotages, success, text };
+    const d = this.day();
+    for (const id of this.missionTeam) {
+      const p = this.player(id)!;
+      const sab = this.missionChoices.get(id) === 'sabotage';
+      d.mission.push({ icon: sab ? '💣' : '🤝', bad: sab, text: `${this.who(p)} → ${sab ? 'sabote etti' : 'yardım etti'}` });
+    }
+    d.mission.push({ icon: success ? '🔒' : '⚡', text: success ? 'Görev başarılı' : `Görev başarısız (${sabotages} sabotaj)` });
+    this.log.push(
+      `${this.round}. gün görevi (${this.missionTeam.map((id) => this.name(id)).join(', ')}): ${success ? 'başarılı' : `${sabotages} sabotaj`}.`,
+    );
+    this.startDiscussion();
+  }
+
   // ---------- gündüz ----------
   private startDiscussion() {
-    if (this.phase !== 'morning') return;
+    if (this.phase !== 'morning' && this.phase !== 'mission') return;
     this.phase = 'discussion';
     let pool = C.CHALLENGES.filter((c) => !this.usedChallenges.has(c));
     if (!pool.length) {
@@ -775,8 +1062,11 @@ export class Room {
     this.clearTimer();
     const counts = new Map<string, number>();
     let skipCount = 0;
+    const vstory = this.day().vote;
     for (const [voter, t] of this.votes) {
-      if (!this.player(voter)?.alive) continue;
+      const vp = this.player(voter);
+      if (!vp?.alive) continue;
+      vstory.push({ icon: '🗳️', bad: isBad(vp.role), text: `${this.who(vp)} → ${t === SKIP ? 'kimseyi atmayalım' : this.name(t)}` });
       if (t === SKIP) skipCount++;
       else counts.set(t, (counts.get(t) ?? 0) + 1);
     }
@@ -800,17 +1090,19 @@ export class Room {
       const r = ROLES[p.role!];
       const jesterWins = p.role === 'soytari' && top.count >= JESTER_MIN_VOTES;
       if (jesterWins) this.jesterOut = true;
-      text = p.role === 'soytari'
-        ? jesterWins
-          ? `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Herkes kandırıldı!`
-          : `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Ama yeterince kişi kandırılmamıştı, zafer sayılmaz.`
-        : isBad(p.role)
-        ? `${p.name} dışarı atıldı… ve gerçekten ${r.name} çıktı! ${r.emoji}`
-        : `${p.name} dışarı atıldı… ama ${r.name} çıktı. ${r.emoji} Upsss.`;
+      // Roller oyun bitene kadar gizli kalır; sadece Soytarı zaferi oyunu bitirdiği için açıklanır.
+      text = jesterWins
+        ? `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Herkes kandırıldı!`
+        : `${p.name} dışarı atıldı. Kim olduğu oyun bitince anlaşılacak… 🤫`;
       this.log.push(`${this.round}. gün: ${p.name} oylamayla atıldı (${r.name}).`);
+      vstory.push({ icon: '🚪', text: `${this.who(p)} atıldı` });
     }
-    if (!eliminatedId) this.log.push(`${this.round}. gün: kimse atılmadı.`);
-    this.voteResult = { eliminatedId, tally, skipCount, text };
+    if (!eliminatedId) {
+      this.log.push(`${this.round}. gün: kimse atılmadı.`);
+      vstory.push({ icon: '🤷', text: 'Kimse atılmadı' });
+    }
+    const will = eliminatedId ? this.player(eliminatedId)!.will || undefined : undefined;
+    this.voteResult = { eliminatedId, tally, skipCount, text, will };
     this.phase = 'voteResult';
     this.setTimer(VOTE_RESULT_MS, () => this.afterVoteResult());
     this.touch();
@@ -842,7 +1134,7 @@ export class Room {
     const monster = alive.some((p) => p.role === 'canavar');
     const good = alive.filter((p) => !isBad(p.role)).length;
     if (spies === 0 && !monster) return 'iyi';
-    if (monster && alive.length <= monsterWinAt(this.startCount)) return 'canavar';
+    if (monster && alive.length <= monsterWinAt(this.startCount, this.long)) return 'canavar';
     if (spies > 0 && spies >= good + (monster ? 1 : 0)) return 'casus';
     return undefined;
   }
@@ -883,7 +1175,8 @@ export class Room {
       isHost: p.id === this.hostId,
       ready: p.ready,
       wounded: p.alive && p.wounded,
-      revealedRole: (revealAll || !p.alive) && p.role ? p.role : undefined,
+      // Roller (ölenlerinki dahil) yalnızca oyun bitince açıklanır
+      revealedRole: revealAll && p.role ? p.role : undefined,
       score: p.score,
       gain: revealAll ? p.gain : undefined,
     }));
@@ -894,7 +1187,7 @@ export class Room {
         ? this.players.filter((p) => p.role === 'casus' && p.id !== me.id).map((p) => p.id)
         : [];
 
-    const showMorningInfo = ['morning', 'discussion', 'vote', 'voteResult'].includes(this.phase);
+    const showMorningInfo = ['morning', 'mission', 'discussion', 'vote', 'voteResult'].includes(this.phase);
     const priv: PrivateView = {
       id: me.id,
       role: inGame ? me.role ?? undefined : undefined,
@@ -913,6 +1206,15 @@ export class Room {
       ghostGuess: !me.alive ? me.guess : undefined,
       myVote: this.phase === 'vote' ? this.votes.get(me.id) : undefined,
       ready: me.ready,
+      will: me.will,
+      bluff:
+        inGame && this.phase !== 'ended' && isBad(me.role) && me.cover
+          ? { role: me.cover, note: showMorningInfo && me.alive ? this.bluffNotes.get(me.id) : undefined }
+          : undefined,
+      missionPrompt:
+        this.phase === 'mission' && this.missionTeam.includes(me.id)
+          ? { canSabotage: this.canSabotage(me), chosen: this.missionChoices.get(me.id) }
+          : undefined,
     };
 
     const group = this.readyGroup();
@@ -928,17 +1230,28 @@ export class Room {
       morning: showMorningInfo ? this.morning : undefined,
       challenge: this.phase === 'discussion' ? this.challenge : undefined,
       ritual: this.phase === 'night' || this.phase === 'vote' ? this.ritual : undefined,
-      event: ['night', 'morning', 'discussion'].includes(this.phase) ? this.event : undefined,
+      event: ['night', 'morning', 'mission', 'discussion'].includes(this.phase) ? this.event : undefined,
       games: this.games,
       voteResult: this.phase === 'voteResult' ? this.voteResult : undefined,
       winner: this.winner,
       winnerText: this.winner ? this.pack.winners[this.winner] : undefined,
-      monsterWinAt: monsterWinAt(this.phase === 'lobby' ? this.players.length : this.startCount),
+      monsterWinAt: monsterWinAt(this.phase === 'lobby' ? this.players.length : this.startCount, this.long),
       votesIn: this.phase === 'vote' ? [...this.votes.keys()].filter((v) => this.player(v)?.alive).length : 0,
       votesNeeded: this.alive.length,
       readyCount: group.filter((p) => p.ready).length,
       readyNeeded: group.length,
       log: this.phase === 'ended' ? this.log : [],
+      timeline: this.phase === 'ended' ? this.timeline : [],
+      mission:
+        this.phase === 'mission' || this.phase === 'discussion'
+          ? this.missionTeam.length && (this.phase === 'mission' || this.missionResult)
+            ? {
+                teamIds: this.missionTeam,
+                done: this.missionChoices.size,
+                result: this.phase === 'discussion' ? this.missionResult : undefined,
+              }
+            : undefined
+          : undefined,
       me: priv,
     };
   }

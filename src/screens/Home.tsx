@@ -126,21 +126,34 @@ export function Rules() {
       </p>
       <ol>
         <li>
-          <b>Gece:</b> Herkes telefonuna bakar. Canavar birini yakalar, Casuslar birini susturur, Dedektif birini
+          <b>Gece:</b> Herkes telefonuna bakar. Canavar birini yakalar, Casuslar birini susturur ya da ısırır (kendilerini de susturabilirler), Dedektif birini
           inceler, Doktor birini korur, Bekçi birinin kapısını gözler. Diğerleri gece yürüyüşüne çıkar (kimin rolü
           olduğu belli olmasın diye). Bazı gecelere rastgele bir olay denk gelir: elektrik kesilir, dolunay olur,
           fırtına çıkar…
         </li>
         <li>
           <b>Sabah:</b> Olay duyurulur. Herkese gizli bir ipucu gelir. Masumların ipuçları doğrudur; casus ve
-          canavarınki sahtedir.
+          canavarınki sahtedir. Casus ve Canavar'a bir de örtü rolü verilir: iddia ederlerse diye her sabah buna
+          uygun hazır bir sahte bilgi gelir.
+        </li>
+        <li>
+          <b>Görev (açıksa):</b> Rastgele 2-3 kişilik bir ekip gizlice yardım eder ya da sabote eder (sadece kötüler
+          ve Soytarı sabote edebilir). Kaç sabotaj olduğu açıklanır. Başarılı görev o gecenin ilk saldırısını
+          engeller, sabote edilen görev ertesi sabahın ipuçlarını yok eder.
         </li>
         <li>
           <b>Tartışma:</b> İpuçlarını paylaşın, blöf yapın, uygulamanın meydan okumasına uyun. Susturulan kişi
           konuşamaz.
         </li>
         <li>
-          <b>Oylama:</b> Gizli oy. En çok oyu alan atılır ve rolü açıklanır. Eşitlikte kimse atılmaz.
+          <b>Oylama:</b> Gizli oy. En çok oyu alan atılır; rolü oyun bitene kadar gizli kalır (ölenlerinki de). Eşitlikte kimse atılmaz.
+        </li>
+        <li>
+          <b>Vasiyet:</b> Gece ekranında kısa bir not yazabilirsin. Ölürsen ya da atılırsan herkese okunur.
+        </li>
+        <li>
+          <b>Oyun sonu:</b> Bütün roller açılır ve "Meğer neler olmuş…" çizelgesinde her gece kim kime ne yaptı,
+          görevde kim sabote etti, kim kime oy verdi gösterilir.
         </li>
       </ol>
       <p>
@@ -148,13 +161,13 @@ export function Rules() {
         "Canavar kim?" tahmini yapar (doğruysa +2 puan).
       </p>
       <p>
-        <b>Soytarı</b> (7+ kişide): tek hedefi en az 3 oyla atılmak. Öyle atılırsa tek başına kazanır.
+        <b>Soytarı</b> (7+ kişide): tek hedefi en az 4 oyla atılmak. Öyle atılırsa tek başına kazanır.
       </p>
       <p>
         <b>Puan:</b> Kazanan takım +3, hayatta kalan +1, Soytarı zaferi +5. Oda açık kaldıkça puanlar birikir.
       </p>
       <p>
-        <b>Uzun mod:</b> İlk gece kimse ölmez, Canavar sadece birini koklar. Canavarın ilk saldırısı yaralar (🩹);
+        <b>Uzun mod:</b> İlk gece de saldırı olur ama ilk saldırı (Canavarın ya da casusun ısırığı) yalnızca yaralar (🩹);
         yaralı biri tekrar saldırıya uğrarsa ölür. Doktor yaralıyı koruyarak iyileştirir.
       </p>
       <p>

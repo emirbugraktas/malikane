@@ -22,15 +22,18 @@ npm start          # sunucu hem oyunu hem siteyi 3001'den sunar
 ## Oyun ayarları (lobide ev sahibi seçer)
 
 - **Senaryo:** Malikâne, Gece Treni, Kayak Oteli, Sisli Gemi, Yaz Kampı, Hayalet Okul, Terk Edilmiş Lunapark, Uzay İstasyonu, Gece Müzesi. Her birinin kendi olayları, ipucu mekânları ve ortam sesi var.
-- **Roller:** Misafir, Casus, Canavar, Dedektif, Doktor; 6+ kişide Bekçi, 7+ kişide Soytarı (en az 3 oyla atılırsa tek başına kazanır).
+- **Roller:** Misafir, Casus, Canavar, Dedektif, Doktor; 6+ kişide Bekçi, 7+ kişide Soytarı (en az 4 oyla atılırsa tek başına kazanır).
 - **Gece olayları:** Rastgele elektrik kesintisi, dolunay, fırtına, uykusuzluk. Gece ve oylama öncesi küçük ritüeller.
 - **Puan:** Aynı odada oyunlar arası puan birikir (kazanan +3, hayatta kalan +1, Soytarı +5, doğru hayalet tahmini +2).
 - **Sesli anlatıcı:** Tarayıcının konuşma özelliği; varsayılan olarak sadece ev sahibinin telefonunda açık (🗣️ düğmesi).
 
 ## Yayın notu (ücretsiz barındırma)
 Ön yüz Vercel'de, sunucu Render ücretsiz planda. Render 15 dk kullanılmazsa uyur; `.github/workflows/keepalive.yml` 10 dakikada bir `/health` adresine istek atarak uyanık tutar.
-- **Uzunluk:** Kısa (saldırı direkt öldürür) / Uzun (ilk gece güvenli, ilk saldırı yaralar). Varsayılan: Uzun.
+- **Uzunluk:** Kısa (saldırı direkt öldürür, Canavar gece atlayarak saldırır) / Uzun (ilk saldırı yaralar, ikincisi öldürür; Canavar her gece saldırır, ilk gece dahil). Casus her gece susturur (kendini de seçebilir ya da kimseyi susturmayabilir) ya da Canavar gibi ısırır. Varsayılan: Uzun.
 - **Zorluk:** Normal / Zor (belirsiz ipuçları, sık yanılan büyüteç). Varsayılan: Zor.
+- **Gündüz görevi:** Açık / Kapalı. Sabahtan sonra rastgele 2-3 kişilik ekip gizlice yardım eder ya da sabote eder (sadece kötüler ve Soytarı). Başarı: o gecenin ilk saldırısı boşa gider. Sabotaj: ertesi sabah ipucu yok. Varsayılan: Açık.
+- **Örtü rolü ve vasiyet:** Casus ve Canavar oyunda olan bir iyi rolü örtü olarak alır ve her sabah buna uygun hazır bir sahte bilgi görür. Herkes vasiyet yazabilir; ölünce okunur. Roller oyun sonuna kadar gizli kalır.
+- **Oyun sonu zaman çizelgesi:** Her gece, görev ve oylamada kim ne yaptı, roller açık şekilde gösterilir.
 
 ## Test araçları
 

@@ -28,6 +28,10 @@ for (let i = 0; i < count; i++) {
       done.add(key);
       const opts = v.me.nightPrompt.options;
       setTimeout(() => s.emit('night', opts.length ? pick(opts).id : 'skip'), delay);
+    } else if (v.phase === 'mission' && v.me.missionPrompt) {
+      done.add(key);
+      const c = v.me.missionPrompt.canSabotage && Math.random() < 0.5 ? 'sabotage' : 'help';
+      setTimeout(() => s.emit('mission', c), delay);
     } else if (v.phase === 'vote' && v.me.alive) {
       done.add(key);
       const t = v.players.filter((p) => p.alive && p.id !== v.me.id);

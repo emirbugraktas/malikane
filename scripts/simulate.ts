@@ -28,11 +28,16 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
           handled.add(key + k);
           fn();
         };
-        // Gizli bilgi sızıntısı kontrolü: oyun bitmeden yaşayan başkasının rolü görünmemeli
+        // Gizli bilgi sızıntısı kontrolü: oyun bitmeden başkasının rolü (ölenlerinki dahil) görünmemeli
         if (v.phase !== 'ended' && v.phase !== 'lobby') {
           for (const p of v.players) {
-            if (p.id !== v.me.id && p.alive && p.revealedRole) reject(new Error('Rol sızıntısı!'));
+            if (p.id !== v.me.id && p.revealedRole) reject(new Error('Rol sızıntısı!'));
           }
+          // Örtü rolü sadece casus/Canavar'a gider
+          if (v.me.bluff && v.me.role !== 'casus' && v.me.role !== 'canavar') reject(new Error('Örtü rolü masuma gitti'));
+          if (v.timeline.length) reject(new Error('Zaman çizelgesi oyun bitmeden göründü'));
+          const vt = v.voteResult?.text ?? '';
+          if (/Misafir|Casus|Canavar|Dedektif|Doktor|Bekçi/.test(vt)) reject(new Error(`Oy sonucunda rol sızıntısı: ${vt}`));
         }
         switch (v.phase) {
           case 'role':
@@ -55,6 +60,12 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
               if (process.env.SHOW && isHost) console.log(`  [${v.settings.scenario}] ${v.morning?.headline} | ${v.me.clue?.flavor} → ${v.me.clue?.meaning}`);
               once('m', () => s.emit('ready'));
             } else if (isHost) once('mf', () => s.emit('force'));
+            break;
+          case 'mission':
+            if (v.me.missionPrompt) {
+              once('ms', () => s.emit('mission', v.me.missionPrompt!.canSabotage && Math.random() < 0.5 ? 'sabotage' : 'help'));
+            }
+            if (!v.mission?.teamIds.length) reject(new Error('Görev ekibi yok'));
             break;
           case 'discussion':
             if (isHost) once('d', () => s.emit('endDiscussion'));
@@ -79,6 +90,11 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
             once('e', () => {
               clearTimeout(timeout);
               if (!v.players.every((p) => typeof p.score === 'number')) reject(new Error('Skor eksik'));
+              if (!v.timeline.length || !v.timeline[0].night.length) reject(new Error('Zaman çizelgesi boş'));
+              if (process.env.TL && isHost)
+                for (const d of v.timeline)
+                  for (const part of ['night', 'mission', 'vote'] as const)
+                    for (const it of d[part]) console.log(`  ${d.round}.${part}: ${it.icon} ${it.text}`);
               if (process.env.SHOW && isHost) console.log('  skorlar:', v.players.map((p) => `${p.name}:${p.score}(+${p.gain})`).join(' '));
               resolve({ winner: v.winner!, rounds: v.round });
             });
@@ -104,6 +120,7 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
       host.emit('settings', {
         length: process.env.LEN ?? 'uzun',
         difficulty: process.env.DIFF ?? 'zor',
+        missions: process.env.MISSIONS ?? 'acik',
         scenario: process.env.SCEN ?? scenarios[n % scenarios.length],
       });
       host.emit('start');

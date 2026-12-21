@@ -9,6 +9,7 @@ export type Phase =
   | 'role'
   | 'night'
   | 'morning'
+  | 'mission'
   | 'discussion'
   | 'vote'
   | 'voteResult'
@@ -60,11 +61,50 @@ export interface MorningInfo {
   flavor: string;
   victimId?: string;
   woundedId?: string;
+  /** Aynı gece birden fazla saldırı olabilir (Canavar + casus ısırığı) */
+  victimIds: string[];
+  woundedIds: string[];
   healedId?: string;
   healedText?: string;
   saved: boolean;
   silencedId?: string;
   silencedText?: string;
+  /** Gece ölenlerin vasiyetleri */
+  wills: { id: string; text: string }[];
+}
+
+/** Gündüz ortak görevi (Avalon tarzı): ekip gizlice yardım eder ya da sabote eder */
+export interface MissionInfo {
+  teamIds: string[];
+  /** Seçimini yapmış ekip üyesi sayısı */
+  done: number;
+  result?: { sabotages: number; success: boolean; text: string };
+}
+
+export interface MissionPrompt {
+  canSabotage: boolean;
+  chosen?: 'help' | 'sabotage';
+}
+
+/** Kötülerin örtü rolü ve her sabah hazırlanan sahte bilgi */
+export interface BluffInfo {
+  role: Role;
+  note?: string;
+}
+
+export interface TimelineItem {
+  icon: string;
+  text: string;
+  /** Kötü takımın hamlesi mi (renklendirme için) */
+  bad?: boolean;
+}
+
+/** Oyun sonu zaman çizelgesi: her tur gece, görev ve oylama */
+export interface TimelineDay {
+  round: number;
+  night: TimelineItem[];
+  mission: TimelineItem[];
+  vote: TimelineItem[];
 }
 
 /** Bazı gecelere denk gelen rastgele olay */
@@ -80,6 +120,8 @@ export interface VoteResultInfo {
   tally: { targetId: string; count: number }[];
   skipCount: number;
   text: string;
+  /** Atılan kişinin vasiyeti */
+  will?: string;
 }
 
 export interface PrivateView {
@@ -92,7 +134,7 @@ export interface PrivateView {
   nightDone: boolean;
   clue?: ClueCard;
   detectiveResult?: { targetId: string; result: 'temiz' | 'şüpheli' };
-  /** Canavarın ilk gece koklama sonucu */
+  /** Canavarın dinlenme gecesi (kısa mod) koklama sonucu */
   sniffResult?: string;
   /** Bekçinin gece gözlemi */
   watchResult?: string;
@@ -100,6 +142,12 @@ export interface PrivateView {
   ghostGuess?: string;
   myVote?: string;
   ready: boolean;
+  /** Kendi vasiyetin (ölürsen herkese okunur) */
+  will: string;
+  /** Sadece casus/Canavar: örtü rolü ve hazır blöf */
+  bluff?: BluffInfo;
+  /** Görev ekibindeysen */
+  missionPrompt?: MissionPrompt;
 }
 
 export type GameLength = 'kisa' | 'uzun';
@@ -112,6 +160,8 @@ export interface Settings {
   length: GameLength;
   /** zor: daha belirsiz ipuçları, daha sık yanılan büyüteç */
   difficulty: Difficulty;
+  /** Gündüz ortak görevi açık mı */
+  missions: 'acik' | 'kapali';
 }
 
 export interface RoomView {
@@ -140,6 +190,9 @@ export interface RoomView {
   readyCount: number;
   readyNeeded: number;
   log: string[];
+  /** Sadece oyun sonunda: tur tur kim ne yaptı */
+  timeline: TimelineDay[];
+  mission?: MissionInfo;
   me: PrivateView;
 }
 
