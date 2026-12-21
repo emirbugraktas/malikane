@@ -29,7 +29,7 @@ npm start          # sunucu hem oyunu hem siteyi 3001'den sunar
 
 ## Yayın notu (ücretsiz barındırma)
 Ön yüz Vercel'de, sunucu Render ücretsiz planda. Render 15 dk kullanılmazsa uyur; `.github/workflows/keepalive.yml` 10 dakikada bir `/health` adresine istek atarak uyanık tutar.
-- **Uzunluk:** Kısa (saldırı direkt öldürür, Canavar gece atlayarak saldırır) / Uzun (ilk gece güvenli, ilk saldırı yaralar). Varsayılan: Uzun.
+- **Uzunluk:** Kısa (saldırı direkt öldürür, Canavar gece atlayarak saldırır) / Uzun (ilk saldırı yaralar, ikincisi öldürür; Canavar her gece saldırır, ilk gece dahil). Casus her gece susturur (kendini de seçebilir ya da kimseyi susturmayabilir) ya da Canavar gibi ısırır. Varsayılan: Uzun.
 - **Zorluk:** Normal / Zor (belirsiz ipuçları, sık yanılan büyüteç). Varsayılan: Zor.
 
 ## Test araçları

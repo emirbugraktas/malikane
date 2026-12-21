@@ -105,9 +105,17 @@ export class Room {
   private get hard() {
     return this.settings.difficulty === 'zor';
   }
-  /** Uzun modda ilk gece, kısa modda her çift gece Canavar saldıramaz; sadece koklar */
+  /** Kısa modda her çift gece Canavar dinlenir ve sadece koklar. Uzun modda hep saldırır (ilk gece dahil). */
   private get sniffNight() {
-    return this.long ? this.round === 1 : this.round % 2 === 0;
+    return this.long ? false : this.round % 2 === 0;
+  }
+  /** Casusun gecelik seçimi: `silence:ID`, `bite:ID`, `self` ya da `none` */
+  private casusAct(raw?: string): { mode: 'silence' | 'bite' | 'self' | 'none'; target?: string } {
+    if (!raw || raw === SKIP || raw === 'none') return { mode: 'none' };
+    if (raw === 'self') return { mode: 'self' };
+    const [m, t] = raw.split(':');
+    if ((m === 'silence' || m === 'bite') && t) return { mode: m, target: t };
+    return { mode: 'none' };
   }
   private get alive() {
     return this.players.filter((p) => p.alive);
@@ -372,9 +380,9 @@ export class Room {
         if (this.sniffNight) {
           return {
             kind: 'sniff',
-            title: this.round === 1 ? 'İlk gece: koklama' : 'Dinlenme gecesi: koklama',
+            title: 'Dinlenme gecesi: koklama',
             description:
-              (this.round === 1 ? 'Bu gece henüz saldıramazsın.' : 'Bu gece yorgunsun, saldıramazsın.') + ' Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
+              'Bu gece yorgunsun, saldıramazsın. Birini kokla: gizli bir gücü olup olmadığını sabah öğreneceksin.',
             options: others,
             allowPass: false,
             chosen,
@@ -394,16 +402,30 @@ export class Room {
         };
       case 'casus': {
         const mates = this.alive.filter((x) => x.role === 'casus' && x.id !== p.id);
+        const mateIds = new Set(mates.map((m) => m.id));
+        const describe = (raw?: string) => {
+          const a = this.casusAct(raw);
+          if (a.mode === 'none') return 'kimseyi susturmuyor';
+          if (a.mode === 'self') return 'kendini susturuyor';
+          return `${this.name(a.target)} ${a.mode === 'bite' ? '(ısırık)' : '(susturma)'}`;
+        };
         return {
           kind: 'silence',
-          title: 'Susturma operasyonu',
-          description: 'Yarın tartışmada kimin ağzı kapansın?',
-          options: others,
+          title: 'Casus gecesi',
+          description: this.long
+            ? 'Birini sustur (yarın tartışmada konuşamaz) ya da ısır (Canavar gibi: ilk ısırık yaralar, yaralıya ikinci ısırık öldürür; Doktor korursa boşa gider). Kendini susturabilir ya da kimseyi susturmayabilirsin.'
+            : 'Birini sustur (yarın tartışmada konuşamaz) ya da ısır (Doktor korumazsa ölür). Kendini susturabilir ya da kimseyi susturmayabilirsin.',
+          options: [
+            ...others.map((o) => ({ id: `silence:${o.id}`, label: o.label })),
+            ...others.filter((o) => !mateIds.has(o.id)).map((o) => ({ id: `bite:${o.id}`, label: o.label })),
+            { id: 'self', label: 'Kendimi sustur' },
+            { id: 'none', label: 'Kimseyi susturma' },
+          ],
           allowPass: false,
           chosen,
           teamChoices: mates
             .filter((m) => this.nightActions.has(m.id))
-            .map((m) => ({ name: m.name, target: this.name(this.nightActions.get(m.id)) })),
+            .map((m) => ({ name: m.name, target: describe(this.nightActions.get(m.id)) })),
         };
       }
       case 'dedektif':
@@ -474,9 +496,17 @@ export class Room {
 
     const monsterPick = this.actionOf('canavar');
     const storm = this.event?.id === 'storm';
-    const killTarget = sniffNight || storm ? undefined : monsterPick;
     const protectTarget = this.actionOf('doktor');
-    const silenceTarget = this.actionOf('casus');
+    // Casus eylemleri: susturma (kendini de olabilir) ve ısırma. Gece en fazla bir ısırık atılır.
+    const spyActs = this.alive
+      .filter((p) => p.role === 'casus')
+      .map((p) => ({ spy: p, act: this.casusAct(this.nightActions.get(p.id)) }));
+    const silencers = spyActs
+      .filter((x) => x.act.mode === 'silence' || x.act.mode === 'self')
+      .map((x) => (x.act.mode === 'self' ? x.spy.id : x.act.target!));
+    const silenceTarget = silencers.length ? C.pick(silencers) : undefined;
+    const biters = spyActs.filter((x) => x.act.mode === 'bite').map((x) => x.act.target!);
+    const biteTarget = biters.length ? C.pick(biters) : undefined;
     const checkTarget = this.actionOf('dedektif');
     const detective = this.alive.find((p) => p.role === 'dedektif');
     const monster = this.alive.find((p) => p.role === 'canavar');
@@ -516,6 +546,7 @@ export class Room {
         if (a.id === watcher.id || a.id === t.id) return false;
         if (!['canavar', 'doktor', 'dedektif', 'casus'].includes(a.role ?? '')) return false;
         if (a.role === 'canavar' && storm) return false;
+        if (a.role === 'casus') return this.casusAct(this.nightActions.get(a.id)).target === t.id;
         return this.nightActions.get(a.id) === t.id;
       });
       let text: string;
@@ -537,51 +568,65 @@ export class Room {
       this.watchResult = { watcherId: watcher.id, text };
     }
 
-    // Saldırı ve iyileştirme
-    let victimId: string | undefined;
-    let woundedId: string | undefined;
+    // Saldırı ve iyileştirme (Canavarın saldırısı ve casusun ısırığı)
+    const victimIds: string[] = [];
+    const woundedIds: string[] = [];
     let healedId: string | undefined;
     let saved = false;
-    if (killTarget) {
-      const t = this.player(killTarget)!;
-      if (killTarget === protectTarget) saved = true;
+    const attacks = [storm ? undefined : sniffNight ? undefined : monsterPick, biteTarget];
+    for (const targetId of attacks) {
+      if (!targetId) continue;
+      const t = this.player(targetId);
+      if (!t || !t.alive) continue;
+      if (targetId === protectTarget) saved = true;
       else if (this.long && !t.wounded) {
         t.wounded = true;
-        woundedId = t.id;
+        woundedIds.push(t.id);
       } else {
         t.alive = false;
-        victimId = t.id;
+        victimIds.push(t.id);
+        const wi = woundedIds.indexOf(t.id);
+        if (wi >= 0) woundedIds.splice(wi, 1);
       }
     }
     if (protectTarget) {
       const t = this.player(protectTarget);
-      if (t?.alive && t.wounded && t.id !== woundedId) {
+      if (t?.alive && t.wounded && !woundedIds.includes(t.id)) {
         t.wounded = false;
         healedId = t.id;
       }
     }
+    const victimId = victimIds[0];
+    const woundedId = woundedIds[0];
 
-    this.silencedId = silenceTarget && silenceTarget !== victimId ? silenceTarget : undefined;
+    this.silencedId = silenceTarget && !victimIds.includes(silenceTarget) ? silenceTarget : undefined;
 
     let headline: string;
     if (victimId) {
       headline = fill(C.pick(pk.victim), { name: this.name(victimId) });
-      this.log.push(`${this.round}. gece: ${this.name(victimId)} kayboldu (${ROLES[this.player(victimId)!.role!].name}).`);
     } else if (woundedId) {
       headline = fill(C.pick(pk.wounded), { name: this.name(woundedId) });
-      this.log.push(`${this.round}. gece: ${this.name(woundedId)} saldırıya uğradı ve yaralandı.`);
     } else if (storm) {
       headline = 'Fırtına bütün gece uludu. Kimse dışarı çıkamadı, kimse kaybolmadı.';
       this.log.push(`${this.round}. gece: fırtına yüzünden saldırı olmadı.`);
     } else if (saved) {
       headline = C.pick(pk.saved);
       this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
-    } else if (sniffNight && this.round === 1) {
-      headline = C.pick(pk.firstNight);
-      this.log.push(`${this.round}. gece: ilk gece, Canavar sadece etrafı kokladı.`);
     } else {
       headline = C.pick(pk.quiet);
       this.log.push(`${this.round}. gece: sessiz geçti.`);
+    }
+    for (const id of victimIds) {
+      this.log.push(`${this.round}. gece: ${this.name(id)} kayboldu (${ROLES[this.player(id)!.role!].name}).`);
+      if (id !== victimId) headline += ` Bir kayıp daha: ${this.name(id)}.`;
+    }
+    for (const id of woundedIds) {
+      this.log.push(`${this.round}. gece: ${this.name(id)} saldırıya uğradı ve yaralandı.`);
+      if (victimId || id !== woundedId) headline += ` Yaralanan da var: ${this.name(id)} 🩹.`;
+    }
+    if (saved && (victimId || woundedId)) {
+      headline += ' Doktor bir saldırıyı engelledi.';
+      this.log.push(`${this.round}. gece: bir saldırı Doktor tarafından engellendi.`);
     }
     if (healedId) this.log.push(`${this.round}. gece: ${this.name(healedId)} iyileşti.`);
 
@@ -590,6 +635,8 @@ export class Room {
       flavor: C.pick(pk.morning),
       victimId,
       woundedId,
+      victimIds,
+      woundedIds,
       healedId,
       healedText: healedId ? fill(C.pick(pk.healed), { name: this.name(healedId) }) : undefined,
       saved,

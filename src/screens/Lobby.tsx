@@ -145,7 +145,7 @@ export function Lobby({ view }: { view: RoomView }) {
             onChange={(length) => set({ length })}
             options={[
               { id: 'kisa', label: 'Kısa', hint: 'Saldırı direkt öldürür' },
-              { id: 'uzun', label: 'Uzun', hint: 'İlk gece güvenli, ilk saldırı yaralar' },
+              { id: 'uzun', label: 'Uzun', hint: 'İlk saldırı yaralar, ikincisi öldürür' },
             ]}
           />
         </div>

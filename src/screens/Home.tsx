@@ -126,7 +126,7 @@ export function Rules() {
       </p>
       <ol>
         <li>
-          <b>Gece:</b> Herkes telefonuna bakar. Canavar birini yakalar, Casuslar birini susturur, Dedektif birini
+          <b>Gece:</b> Herkes telefonuna bakar. Canavar birini yakalar, Casuslar birini susturur ya da ısırır (kendilerini de susturabilirler), Dedektif birini
           inceler, Doktor birini korur, Bekçi birinin kapısını gözler. Diğerleri gece yürüyüşüne çıkar (kimin rolü
           olduğu belli olmasın diye). Bazı gecelere rastgele bir olay denk gelir: elektrik kesilir, dolunay olur,
           fırtına çıkar…
@@ -154,7 +154,7 @@ export function Rules() {
         <b>Puan:</b> Kazanan takım +3, hayatta kalan +1, Soytarı zaferi +5. Oda açık kaldıkça puanlar birikir.
       </p>
       <p>
-        <b>Uzun mod:</b> İlk gece kimse ölmez, Canavar sadece birini koklar. Canavarın ilk saldırısı yaralar (🩹);
+        <b>Uzun mod:</b> İlk gece de saldırı olur ama ilk saldırı (Canavarın ya da casusun ısırığı) yalnızca yaralar (🩹);
         yaralı biri tekrar saldırıya uğrarsa ölür. Doktor yaralıyı koruyarak iyileştirir.
       </p>
       <p>

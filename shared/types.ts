@@ -60,6 +60,9 @@ export interface MorningInfo {
   flavor: string;
   victimId?: string;
   woundedId?: string;
+  /** Aynı gece birden fazla saldırı olabilir (Canavar + casus ısırığı) */
+  victimIds: string[];
+  woundedIds: string[];
   healedId?: string;
   healedText?: string;
   saved: boolean;
@@ -92,7 +95,7 @@ export interface PrivateView {
   nightDone: boolean;
   clue?: ClueCard;
   detectiveResult?: { targetId: string; result: 'temiz' | 'şüpheli' };
-  /** Canavarın ilk gece koklama sonucu */
+  /** Canavarın dinlenme gecesi (kısa mod) koklama sonucu */
   sniffResult?: string;
   /** Bekçinin gece gözlemi */
   watchResult?: string;

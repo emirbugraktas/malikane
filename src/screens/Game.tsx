@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { RoomView } from '../../shared/types';
 import { ROLES, WINNER_TITLE } from '../../shared/roles';
 import {
@@ -119,18 +119,39 @@ export function NightScreen({ view, seconds }: P) {
 
 function ChoiceList({ view }: { view: RoomView }) {
   const prompt = view.me.nightPrompt;
+  const [spyMode, setSpyMode] = useState<'silence' | 'bite'>(
+    prompt?.chosen?.startsWith('bite:') ? 'bite' : 'silence',
+  );
   if (!prompt) return null;
   const byId = new Map(view.players.map((p) => [p.id, p]));
   const rooms = prompt.kind === 'wander';
+  const spy = prompt.kind === 'silence';
+  const options = spy
+    ? prompt.options
+        .filter((o) => o.id.startsWith(spyMode + ':'))
+        .map((o) => ({ id: o.id, label: o.label, pid: o.id.split(':')[1] }))
+    : prompt.options.map((o) => ({ ...o, pid: o.id }));
+  const spyExtras = spy ? prompt.options.filter((o) => o.id === 'self' || o.id === 'none') : [];
   const choose = (id: string) => {
     vibrate(30);
     play(prompt.kind === 'ghost' ? 'whisper' : prompt.kind === 'kill' || prompt.kind === 'sniff' ? 'heartbeat' : 'click');
     socket.emit('night', id);
   };
   return (
-    <div className={`choices ${rooms ? 'rooms' : ''} ${view.me.nightDone ? 'compact' : ''}`} data-kind={prompt.kind}>
-      {prompt.options.map((o) => {
-        const pl = byId.get(o.id);
+    <>
+    {spy && (
+      <div className="choices compact" data-kind="silence-mode">
+        <button className={`choice ${spyMode === 'silence' ? 'selected' : ''}`} onClick={() => setSpyMode('silence')}>
+          🤐 Sustur
+        </button>
+        <button className={`choice ${spyMode === 'bite' ? 'selected' : ''}`} onClick={() => setSpyMode('bite')}>
+          🦷 Isır
+        </button>
+      </div>
+    )}
+    <div className={`choices ${rooms ? 'rooms' : ''} ${view.me.nightDone ? 'compact' : ''}`} data-kind={spy && spyMode === 'bite' ? 'kill' : prompt.kind}>
+      {options.map((o) => {
+        const pl = byId.get(o.pid);
         return (
           <button
             key={o.id}
@@ -142,12 +163,18 @@ function ChoiceList({ view }: { view: RoomView }) {
           </button>
         );
       })}
+      {spyExtras.map((o) => (
+        <button key={o.id} className={`choice pass ${prompt.chosen === o.id ? 'selected' : ''}`} onClick={() => choose(o.id)}>
+          {o.label}
+        </button>
+      ))}
       {prompt.allowPass && (
         <button className={`choice pass ${prompt.chosen === 'skip' ? 'selected' : ''}`} onClick={() => choose('skip')}>
           Pas geç
         </button>
       )}
     </div>
+    </>
   );
 }
 
@@ -158,8 +185,8 @@ function NewsHeroes({ view }: { view: RoomView }) {
   if (!m) return null;
   const pl = (id?: string) => view.players.find((p) => p.id === id);
   const heroes: { id: string; mode: 'ghost' | 'hurt' | 'heal' | 'mute'; label: string }[] = [];
-  if (m.victimId) heroes.push({ id: m.victimId, mode: 'ghost', label: 'kayıp' });
-  if (m.woundedId) heroes.push({ id: m.woundedId, mode: 'hurt', label: 'yaralı' });
+  for (const id of m.victimIds) heroes.push({ id, mode: 'ghost', label: 'kayıp' });
+  for (const id of m.woundedIds) heroes.push({ id, mode: 'hurt', label: 'yaralı' });
   if (m.healedId) heroes.push({ id: m.healedId, mode: 'heal', label: 'iyileşti' });
   if (m.silencedId) heroes.push({ id: m.silencedId, mode: 'mute', label: 'susturuldu' });
   if (!heroes.length) return null;
@@ -191,16 +218,16 @@ function MorningNews({ view }: { view: RoomView }) {
           <Typewriter text={m.headline} />
         </p>
         <NewsHeroes view={view} />
-        {m.victimId && (
-          <p className="muted">
-            {nameOf(view, m.victimId)} bir{' '}
+        {m.victimIds.map((vid) => (
+          <p className="muted" key={vid}>
+            {nameOf(view, vid)} bir{' '}
             {(() => {
-              const r = view.players.find((p) => p.id === m.victimId)?.revealedRole;
+              const r = view.players.find((p) => p.id === vid)?.revealedRole;
               return r ? `${ROLES[r].emoji} ${ROLES[r].name}` : '???';
             })()}{' '}
             idi.
           </p>
-        )}
+        ))}
         {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
         <p className="flavor">{m.flavor}</p>
         {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
