@@ -129,14 +129,8 @@ export function Lobby({ view }: { view: RoomView }) {
         <p className="scenario-intro">{meta.intro}</p>
       </section>
 
-      <details className="card settings">
-        <summary>
-          ⚙️ Oyun ayarları
-          <small>
-            {s.length === 'uzun' ? 'Uzun' : 'Kısa'} · {s.difficulty === 'zor' ? 'Zor' : 'Normal'} ·{' '}
-            {Math.round((s.discussionSec / 60) * 10) / 10} dk tartışma{s.missions === 'acik' ? ' · görevli' : ''}
-          </small>
-        </summary>
+      <section className="card settings">
+        <h2>⚙️ Oyun ayarları</h2>
         <div className="field">
           <span>Oyun uzunluğu</span>
           <Segmented
@@ -187,7 +181,7 @@ export function Lobby({ view }: { view: RoomView }) {
           </select>
         </label>
         {!isHost && <p className="center muted small">Ayarları ev sahibi seçer.</p>}
-      </details>
+      </section>
 
       <div className="start-bar">
         {isHost ? (
