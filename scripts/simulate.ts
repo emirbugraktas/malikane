@@ -28,11 +28,13 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
           handled.add(key + k);
           fn();
         };
-        // Gizli bilgi sızıntısı kontrolü: oyun bitmeden yaşayan başkasının rolü görünmemeli
+        // Gizli bilgi sızıntısı kontrolü: oyun bitmeden başkasının rolü (ölenlerinki dahil) görünmemeli
         if (v.phase !== 'ended' && v.phase !== 'lobby') {
           for (const p of v.players) {
-            if (p.id !== v.me.id && p.alive && p.revealedRole) reject(new Error('Rol sızıntısı!'));
+            if (p.id !== v.me.id && p.revealedRole) reject(new Error('Rol sızıntısı!'));
           }
+          const vt = v.voteResult?.text ?? '';
+          if (/Misafir|Casus|Canavar|Dedektif|Doktor|Bekçi/.test(vt)) reject(new Error(`Oy sonucunda rol sızıntısı: ${vt}`));
         }
         switch (v.phase) {
           case 'role':

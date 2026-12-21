@@ -847,13 +847,10 @@ export class Room {
       const r = ROLES[p.role!];
       const jesterWins = p.role === 'soytari' && top.count >= JESTER_MIN_VOTES;
       if (jesterWins) this.jesterOut = true;
-      text = p.role === 'soytari'
-        ? jesterWins
-          ? `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Herkes kandırıldı!`
-          : `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Ama yeterince kişi kandırılmamıştı, zafer sayılmaz.`
-        : isBad(p.role)
-        ? `${p.name} dışarı atıldı… ve gerçekten ${r.name} çıktı! ${r.emoji}`
-        : `${p.name} dışarı atıldı… ama ${r.name} çıktı. ${r.emoji} Upsss.`;
+      // Roller oyun bitene kadar gizli kalır; sadece Soytarı zaferi oyunu bitirdiği için açıklanır.
+      text = jesterWins
+        ? `${p.name} dışarı atıldı… ve bir Soytarı çıktı! 🤡 Herkes kandırıldı!`
+        : `${p.name} dışarı atıldı. Kim olduğu oyun bitince anlaşılacak… 🤫`;
       this.log.push(`${this.round}. gün: ${p.name} oylamayla atıldı (${r.name}).`);
     }
     if (!eliminatedId) this.log.push(`${this.round}. gün: kimse atılmadı.`);
@@ -930,7 +927,8 @@ export class Room {
       isHost: p.id === this.hostId,
       ready: p.ready,
       wounded: p.alive && p.wounded,
-      revealedRole: (revealAll || !p.alive) && p.role ? p.role : undefined,
+      // Roller (ölenlerinki dahil) yalnızca oyun bitince açıklanır
+      revealedRole: revealAll && p.role ? p.role : undefined,
       score: p.score,
       gain: revealAll ? p.gain : undefined,
     }));

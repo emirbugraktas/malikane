@@ -140,7 +140,7 @@ export function Rules() {
           konuşamaz.
         </li>
         <li>
-          <b>Oylama:</b> Gizli oy. En çok oyu alan atılır ve rolü açıklanır. Eşitlikte kimse atılmaz.
+          <b>Oylama:</b> Gizli oy. En çok oyu alan atılır; rolü oyun bitene kadar gizli kalır (ölenlerinki de). Eşitlikte kimse atılmaz.
         </li>
       </ol>
       <p>

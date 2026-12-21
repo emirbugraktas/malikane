@@ -218,16 +218,9 @@ function MorningNews({ view }: { view: RoomView }) {
           <Typewriter text={m.headline} />
         </p>
         <NewsHeroes view={view} />
-        {m.victimIds.map((vid) => (
-          <p className="muted" key={vid}>
-            {nameOf(view, vid)} bir{' '}
-            {(() => {
-              const r = view.players.find((p) => p.id === vid)?.revealedRole;
-              return r ? `${ROLES[r].emoji} ${ROLES[r].name}` : '???';
-            })()}{' '}
-            idi.
-          </p>
-        ))}
+        {m.victimIds.length > 0 && (
+          <p className="muted">Kaybolanların kim olduğu oyun bitince anlaşılacak.</p>
+        )}
         {m.healedText && <p className="healed-note">✨ {m.healedText}</p>}
         <p className="flavor">{m.flavor}</p>
         {m.silencedText && <p className="silenced-note">🤐 {m.silencedText}</p>}
