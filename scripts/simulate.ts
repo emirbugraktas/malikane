@@ -1,6 +1,7 @@
 // Sunucu açıkken (npm start veya npm run dev) botlarla tam oyunlar oynatır.
 // Kullanım: npm run simulate -- [oyun sayısı] [oyuncu sayısı]
 import { io, type Socket } from 'socket.io-client';
+import { MISSIONS } from '../shared/missions';
 import type { RoomView } from '../shared/types';
 
 const URL = process.env.SERVER ?? 'http://localhost:3001';
@@ -63,10 +64,14 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
             break;
           case 'mission':
             if (v.me.missionPrompt) {
-              once('ms', () => s.emit('mission', v.me.missionPrompt!.canSabotage && Math.random() < 0.5 ? 'sabotage' : 'help'));
+              once('ms', () => {
+                const opts = MISSIONS.find((m) => m.id === v.mission!.id)!.options;
+                s.emit('mission', v.me.missionPrompt!.canSabotage && Math.random() < 0.5 ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id);
+              });
             }
             else once('mr', () => s.emit('ready', 'mission'));
-            if (!v.mission?.teamIds.length) reject(new Error('Görev ekibi yok'));
+            if (v.mission?.teamIds.length !== 2) reject(new Error('Görev ekibi 2 kişi değil'));
+            if (v.mission?.result) reject(new Error('Görev sonucu erken göründü'));
             break;
           case 'discussion':
             if (isHost) once('d', () => s.emit('endDiscussion'));

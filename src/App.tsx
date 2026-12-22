@@ -4,6 +4,7 @@ import { useSecondsLeft } from './components';
 import { clearSession, loadSession, request, saveSession, socket } from './socket';
 import { isSoundOn, play, setSoundOn, startAmbient, stopAmbient, unlockAudio, vibrate } from './sound';
 import { ROLES } from '../shared/roles';
+import { MISSIONS } from '../shared/missions';
 import { narratorOn, narratorSupported, setNarrator, speak, stopSpeaking } from './narrator';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
@@ -130,7 +131,7 @@ export function App() {
       case 'mission':
         play('click');
         vibrate(80);
-        say('Gündüz görevi. Seçilen ekip gizlice karar versin.');
+        say(`Gündüz görevi: ${MISSIONS.find((m) => m.id === view.mission?.id)?.title ?? ''}. Seçilen iki kişi gizlice karar versin.`);
         break;
       case 'discussion':
         play('bell');
