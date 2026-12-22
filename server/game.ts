@@ -25,7 +25,7 @@ const NIGHT_MS = 60_000;
 const MORNING_MS = 90_000;
 const VOTE_MS = 90_000;
 const VOTE_RESULT_MS = 12_000;
-const MISSION_MS = 30_000;
+const MISSION_MS = 60_000;
 const WILL_MAX = 140;
 const EVENT_CHANCE = 0.35;
 /** Soytarı'nın kazanması için gereken en az oy */
@@ -343,18 +343,23 @@ export class Room {
     this.touch();
   }
 
-  setReady(id: string) {
+  /** seenPhase: istemcinin gördüğü aşama. Önceki ekrandan geç gelen dokunuş yeni aşamayı atlatmasın */
+  setReady(id: string, seenPhase?: string) {
     const p = this.player(id);
     if (!p) return;
-    if (this.phase !== 'role' && this.phase !== 'morning') return;
+    if (seenPhase && seenPhase !== this.phase) return;
+    if (this.phase !== 'role' && this.phase !== 'morning' && this.phase !== 'mission') return;
+    // Görev ekibi "okudum" demek yerine seçim yapar
+    if (this.phase === 'mission' && this.missionTeam.includes(id)) return;
     p.ready = true;
     this.touch();
     this.checkAutoAdvance();
   }
 
   /** Ev sahibi beklemeyi atlatır (biri telefonu bıraktıysa) */
-  forceAdvance(byId: string) {
+  forceAdvance(byId: string, seenPhase?: string) {
     this.requireHost(byId);
+    if (seenPhase && seenPhase !== this.phase) return;
     switch (this.phase) {
       case 'role':
         return this.startNight();
@@ -374,7 +379,8 @@ export class Room {
   }
 
   private readyGroup(): Player[] {
-    if (this.phase === 'role') return this.players.filter((p) => p.connected);
+    // Görev ekranını hayaletler de okur; herkes hazır olmadan geçilmez
+    if (this.phase === 'role' || this.phase === 'mission') return this.players.filter((p) => p.connected);
     if (this.phase === 'morning') return this.alive.filter((p) => p.connected);
     return [];
   }
@@ -387,8 +393,8 @@ export class Room {
         else this.afterMorning();
       }
     } else if (this.phase === 'mission') {
-      const needed = this.missionTeam.map((id) => this.player(id)!).filter((p) => p.connected);
-      if (needed.every((p) => this.missionChoices.has(p.id))) this.resolveMission();
+      const group = this.readyGroup();
+      if (group.length > 0 && group.every((p) => p.ready)) this.resolveMission();
     } else if (this.phase === 'night') {
       const needed = this.players.filter((p) => p.connected);
       if (needed.length > 0 && needed.every((p) => this.nightActions.has(p.id))) this.resolveNight();
@@ -930,8 +936,14 @@ export class Room {
           break;
         case 'bekci': {
           const target = others.length ? C.pick(others) : undefined;
-          const visitors = goods.filter((g) => g.id !== target?.id);
-          if (target && visitors.length) note = `Fener dersen: ${target.name} kapısına gece ${C.pick(visitors).name} uğradı`;
+          const visitors = shuffle(goods.filter((g) => g.id !== target?.id));
+          // Gerçek Bekçinin aldığı bilgiyle aynı biçimde olmalı, yoksa blöf hemen anlaşılır
+          if (this.event?.id === 'blackout') note = 'Fener dersen: elektrik kesikti, hiçbir şey göremedin';
+          else if (target && visitors.length)
+            note =
+              this.hard && visitors.length > 1
+                ? `Fener dersen: ${target.name} kapısına gece uğrayan iki gölge: ${visitors[0].name} ya da ${visitors[1].name}`
+                : `Fener dersen: ${target.name} kapısına gece ${visitors[0].name} uğradı`;
           break;
         }
         default:
@@ -987,6 +999,7 @@ export class Room {
     if (choice !== 'help' && choice !== 'sabotage') throw new GameError('Geçersiz seçim.');
     if (choice === 'sabotage' && !this.canSabotage(p)) throw new GameError('Sen görevi sabote edemezsin.');
     this.missionChoices.set(id, choice);
+    p.ready = true;
     this.touch();
     this.checkAutoAdvance();
   }

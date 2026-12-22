@@ -131,11 +131,11 @@ io.on('connection', (socket) => {
   act('leave', () => leaveCurrent());
   act('start', (r, id) => r.start(id));
   act('settings', (r, id, s: Partial<Settings>) => r.updateSettings(id, s ?? {}));
-  act('ready', (r, id) => r.setReady(id));
+  act('ready', (r, id, phase?: unknown) => r.setReady(id, typeof phase === 'string' ? phase : undefined));
   act('night', (r, id, target: string) => r.nightAction(id, String(target)));
   act('vote', (r, id, target: string) => r.vote(id, String(target)));
   act('endDiscussion', (r, id) => r.endDiscussion(id));
-  act('force', (r, id) => r.forceAdvance(id));
+  act('force', (r, id, phase?: unknown) => r.forceAdvance(id, typeof phase === 'string' ? phase : undefined));
   act('lobby', (r, id) => r.backToLobby(id));
   act('guess', (r, id, target: string) => r.setGuess(id, String(target)));
   act('will', (r, id, text: string) => r.setWill(id, String(text ?? '')));

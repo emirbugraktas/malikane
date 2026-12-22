@@ -25,7 +25,7 @@ const isHostOf = (view: RoomView) => view.hostId === view.me.id;
 function HostSkip({ view, label }: { view: RoomView; label: string }) {
   if (!isHostOf(view)) return null;
   return (
-    <button className="link host-skip" onClick={() => socket.emit('force')}>
+    <button className="link host-skip" onClick={() => socket.emit('force', view.phase)}>
       {label}
     </button>
   );
@@ -38,7 +38,7 @@ function ReadyButton({ view, label }: { view: RoomView; label: string }) {
       disabled={view.me.ready}
       onClick={() => {
         play('click');
-        socket.emit('ready');
+        socket.emit('ready', view.phase);
       }}
     >
       {view.me.ready ? `Diğerleri bekleniyor (${view.readyCount}/${view.readyNeeded})` : label}
@@ -84,14 +84,23 @@ function BluffNote({ view, withNote }: { view: RoomView; withNote?: boolean }) {
   const b = view.me.bluff;
   if (!b) return null;
   const r = ROLES[b.role];
+  // Sabah kartı kısa kalsın: kart boyu kötü takımı ele vermesin
+  if (withNote && b.note)
+    return (
+      <div className="bluff">
+        <div className="fake-tag">
+          ÖRTÜN: {r.emoji} {r.name}
+        </div>
+        <p className="det">🎭 {b.note}</p>
+      </div>
+    );
   return (
     <div className="bluff">
       <div className="fake-tag">ÖRTÜ ROLÜN</div>
       <p>
         Sorulursa <b>{r.emoji} {r.name}</b> olduğunu söyleyebilirsin.
-        {withNote && b.note ? '' : ' Her sabah buna uygun hazır bir sahte bilgi gelir.'}
+        Her sabah buna uygun hazır bir sahte bilgi gelir.
       </p>
-      {withNote && b.note && <p className="det">🎭 {b.note}</p>}
     </div>
   );
 }
@@ -104,7 +113,7 @@ export function RoleScreen({ view }: P) {
     <div className="screen">
       <h2 className="center">Rolün hazır… 🤫</h2>
       <p className="center muted">Telefonunu kimse görmesin. Kartı çevirmek için basılı tut.</p>
-      <HoldReveal label="Rol kartını gör">
+      <HoldReveal label="Rol kartını gör" tall>
         {role && (
           <div className={`role-card team-${role.team}`} data-role={view.me.role}>
             <div className="role-emoji">{role.emoji}</div>
@@ -348,7 +357,11 @@ export function MissionScreen({ view, seconds }: P) {
   const m = view.mission;
   const mp = view.me.missionPrompt;
   const team = (m?.teamIds ?? []).map((id) => view.players.find((p) => p.id === id)).filter((p) => !!p);
+  const [denied, setDenied] = useState(false);
   const choose = (c: 'help' | 'sabotage') => {
+    // İki düğme herkeste görünür ki yandan bakan masumu/kötüyü ayırt edemesin
+    if (c === 'sabotage' && !mp?.canSabotage) return setDenied(true);
+    setDenied(false);
     vibrate(30);
     play(c === 'sabotage' ? 'heartbeat' : 'click');
     socket.emit('mission', c);
@@ -385,17 +398,22 @@ export function MissionScreen({ view, seconds }: P) {
             <button className={`choice ${mp.chosen === 'help' ? 'selected' : ''}`} onClick={() => choose('help')}>
               🤝 Yardım et
             </button>
-            {mp.canSabotage && (
-              <button className={`choice ${mp.chosen === 'sabotage' ? 'selected' : ''}`} onClick={() => choose('sabotage')}>
-                💣 Sabote et
-              </button>
-            )}
+            <button className={`choice ${mp.chosen === 'sabotage' ? 'selected' : ''}`} onClick={() => choose('sabotage')}>
+              💣 Sabote et
+            </button>
           </div>
-          {!mp.canSabotage && <p className="muted small">Masumlar görevi sabote edemez.</p>}
-          {mp.chosen && <p className="muted small">Seçimini değiştirebilirsin. Diğerleri bekleniyor ({m?.done}/{team.length}).</p>}
+          {denied && <p className="muted small">Masumlar görevi sabote edemez. "Yardım et"i seç.</p>}
+          {mp.chosen && (
+            <p className="muted small">
+              Seçimini değiştirebilirsin. Diğerleri bekleniyor ({view.readyCount}/{view.readyNeeded}).
+            </p>
+          )}
         </section>
       ) : (
-        <p className="center muted">Ekip karar veriyor… ({m?.done ?? 0}/{team.length})</p>
+        <>
+          <p className="center muted">Ekip karar veriyor… ({m?.done ?? 0}/{team.length})</p>
+          <ReadyButton view={view} label="Okudum, devam" />
+        </>
       )}
       {view.me.alive && <ClueReveal view={view} />}
       {!view.me.alive && <GhostGuess view={view} />}
