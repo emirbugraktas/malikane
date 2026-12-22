@@ -890,7 +890,7 @@ textarea:focus {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: manipulation;
   cursor: pointer;
 }
 .hold-inner {
@@ -908,10 +908,10 @@ textarea:focus {
   border-radius: var(--radius);
   border: var(--border-w) solid var(--line);
   /* Kapalı kart herkeste aynı boyda: uzunluğu kötü takımı ele vermesin */
-  min-height: 410px;
+  min-height: 450px;
 }
 .hold-tall .hold-face {
-  min-height: 500px;
+  min-height: 590px;
 }
 .hold-front {
   display: flex;
@@ -947,8 +947,18 @@ textarea:focus {
   visibility: hidden;
   transition: visibility 0s 0.4s;
 }
+.hold-back {
+  display: flex;
+  flex-direction: column;
+}
 .hold-content {
+  flex: 1;
   padding: 16px;
+}
+.hold-close {
+  padding: 0 16px 14px;
+  text-align: center;
+  color: var(--muted);
 }
 
 /* rol kartı: role özel renk */
