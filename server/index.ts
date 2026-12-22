@@ -16,7 +16,8 @@ const io = new Server(http, { cors: { origin: true } });
 
 // Uyku engelleyici (ücretsiz barındırmada dışarıdan düzenli ping atılır)
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size });
+  // commit: hangi sürümün yayında olduğunu görmek için (Render bu değişkeni kendisi verir)
+  res.json({ ok: true, rooms: rooms.size, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null });
 });
 
 // Derlenmiş istemci varsa onu sun (üretim)
