@@ -162,7 +162,7 @@ export function Lobby({ view }: { view: RoomView }) {
             disabled={!isHost}
             onChange={(missions) => set({ missions })}
             options={[
-              { id: 'acik', label: 'Açık', hint: 'Her gün rastgele bir ekip gizlice yardım eder ya da sabote eder' },
+              { id: 'acik', label: 'Açık', hint: 'Her gün rastgele iki kişi üç görevden birinde gizlice karar verir' },
               { id: 'kapali', label: 'Kapalı', hint: 'Sabahtan doğrudan tartışmaya geçilir' },
             ]}
           />

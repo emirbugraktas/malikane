@@ -1,5 +1,6 @@
 // Sunucu ve istemcinin paylaştığı tipler.
 import type { ScenarioId } from './scenarios';
+import type { MissionId } from './missions';
 export type { ScenarioId };
 
 export type Role = 'misafir' | 'casus' | 'canavar' | 'dedektif' | 'doktor' | 'bekci' | 'soytari';
@@ -73,17 +74,19 @@ export interface MorningInfo {
   wills: { id: string; text: string }[];
 }
 
-/** Gündüz ortak görevi (Avalon tarzı): ekip gizlice yardım eder ya da sabote eder */
+/** Gündüz ortak görevi: iki kişilik ekip gizlice seçim yapar (senaryolar: shared/missions.ts) */
 export interface MissionInfo {
+  id: MissionId;
   teamIds: string[];
   /** Seçimini yapmış ekip üyesi sayısı */
   done: number;
-  result?: { sabotages: number; success: boolean; text: string };
+  result?: { tone: 'ok' | 'bad' | 'neutral'; icon: string; text: string };
 }
 
 export interface MissionPrompt {
   canSabotage: boolean;
-  chosen?: 'help' | 'sabotage';
+  /** Seçilen seçeneğin id'si */
+  chosen?: string;
 }
 
 /** Kötülerin örtü rolü ve her sabah hazırlanan sahte bilgi */
@@ -133,6 +136,8 @@ export interface PrivateView {
   nightPrompt?: NightPrompt;
   nightDone: boolean;
   clue?: ClueCard;
+  /** Görevden kazanılan fazladan ipucu */
+  extraClue?: ClueCard;
   detectiveResult?: { targetId: string; result: 'temiz' | 'şüpheli' };
   /** Canavarın dinlenme gecesi (kısa mod) koklama sonucu */
   sniffResult?: string;

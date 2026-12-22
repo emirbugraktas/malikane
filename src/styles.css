@@ -1031,7 +1031,7 @@ textarea:focus {
   grid-template-columns: 1fr 1fr;
 }
 .choices[data-kind='mission'] {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
 }
 .choices.compact {
   opacity: 0.7;
@@ -1627,6 +1627,14 @@ textarea:focus {
 /* ---------- gündüz görevi ---------- */
 .mission .heroes {
   justify-content: center;
+}
+.mission-rules {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  text-align: left;
+  font-size: 0.9rem;
+  display: grid;
+  gap: 6px;
 }
 .mission-result {
   border-width: 3px;

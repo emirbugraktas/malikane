@@ -1,6 +1,7 @@
 // Tarayıcıdan tek başına test etmek için: açtığın odaya botlar ekler.
 // Kullanım: npm run bots -- KOD [bot sayısı]
 import { io } from 'socket.io-client';
+import { MISSIONS } from '../shared/missions';
 import type { RoomView } from '../shared/types';
 
 const URL = process.env.SERVER ?? 'http://localhost:3001';
@@ -33,7 +34,8 @@ for (let i = 0; i < count; i++) {
       setTimeout(() => s.emit('ready', 'mission'), delay);
     } else if (v.phase === 'mission' && v.me.missionPrompt) {
       done.add(key);
-      const c = v.me.missionPrompt.canSabotage && Math.random() < 0.5 ? 'sabotage' : 'help';
+      const opts = MISSIONS.find((m) => m.id === v.mission!.id)!.options;
+      const c = v.me.missionPrompt.canSabotage && Math.random() < 0.5 ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id;
       setTimeout(() => s.emit('mission', c), delay);
     } else if (v.phase === 'vote' && v.me.alive) {
       done.add(key);

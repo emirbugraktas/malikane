@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RoomView } from '../../shared/types';
 import { ROLES, WINNER_TITLE } from '../../shared/roles';
+import { MISSIONS, type MissionOption } from '../../shared/missions';
 import {
   Confetti,
   EventBanner,
@@ -303,7 +304,8 @@ function ClueReveal({ view }: { view: RoomView }) {
   const bluff = view.me.bluff;
   if (!clue && !det && !sniff && !watch && !bluff) return null;
   return (
-    <HoldReveal label="Gizli ipucunu gör">
+    // Görevler açıkken kart herkeste uzun: fazladan ipucu alan, kapalı kartın boyundan anlaşılmasın
+    <HoldReveal label="Gizli ipucunu gör" tall={view.settings.missions === 'acik'}>
       <div className="clue">
         {clue && (
           <>
@@ -311,6 +313,11 @@ function ClueReveal({ view }: { view: RoomView }) {
             <p className="clue-flavor">“{clue.flavor}”</p>
             <p className="clue-meaning">{clue.meaning}</p>
           </>
+        )}
+        {view.me.extraClue && (
+          <p className="det">
+            🎯 Görevden{view.me.extraClue.markedFake ? ' (sahte)' : ''}: {view.me.extraClue.meaning}
+          </p>
         )}
         {det && (
           <p className="det">
@@ -355,16 +362,19 @@ export function MorningScreen({ view, seconds }: P) {
 // ---------------- Gündüz görevi ----------------
 export function MissionScreen({ view, seconds }: P) {
   const m = view.mission;
+  const def = MISSIONS.find((x) => x.id === m?.id);
   const mp = view.me.missionPrompt;
   const team = (m?.teamIds ?? []).map((id) => view.players.find((p) => p.id === id)).filter((p) => !!p);
   const [denied, setDenied] = useState(false);
-  const choose = (c: 'help' | 'sabotage') => {
-    // İki düğme herkeste görünür ki yandan bakan masumu/kötüyü ayırt edemesin
-    if (c === 'sabotage' && !mp?.canSabotage) return setDenied(true);
+  if (!def) return null;
+  const choose = (o: MissionOption) => {
+    // Bütün düğmeler herkeste görünür ki yandan bakan masumu/kötüyü ayırt edemesin
+    if (o.sabotage && !mp?.canSabotage) return setDenied(true);
     setDenied(false);
     vibrate(30);
-    play(c === 'sabotage' ? 'heartbeat' : 'click');
-    socket.emit('mission', c);
+    // Ses her seçimde aynı: farklı ses sabotajı ele verir
+    play('click');
+    socket.emit('mission', o.id);
   };
   return (
     <div className="screen">
@@ -373,10 +383,10 @@ export function MissionScreen({ view, seconds }: P) {
         <Timer seconds={seconds} />
       </div>
       <section className="card mission">
-        <p>
-          Malikâne bir iş için ekip seçti. Ekip gizlice <b>yardım eder</b> ya da <b>sabote eder</b>. Kaç sabotaj olduğu
-          açıklanır, kimin yaptığı açıklanmaz.
-        </p>
+        <h3>
+          {def.emoji} {def.title}
+        </h3>
+        <p>{def.story}</p>
         <div className="heroes">
           {team.map((p) => (
             <div key={p.id} className="hero-token">
@@ -387,22 +397,23 @@ export function MissionScreen({ view, seconds }: P) {
             </div>
           ))}
         </div>
-        <p className="muted small">
-          Başarılı görev: bu gece ilk saldırı boşa gider. Sabote edilen görev: yarın sabah kimseye ipucu gelmez.
-        </p>
+        <ul className="mission-rules">
+          {def.rules.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
       </section>
       {mp ? (
         <section className="card">
           <h3>Sen ekiptesin. Telefonunu gizle.</h3>
           <div className="choices" data-kind="mission">
-            <button className={`choice ${mp.chosen === 'help' ? 'selected' : ''}`} onClick={() => choose('help')}>
-              🤝 Yardım et
-            </button>
-            <button className={`choice ${mp.chosen === 'sabotage' ? 'selected' : ''}`} onClick={() => choose('sabotage')}>
-              💣 Sabote et
-            </button>
+            {def.options.map((o) => (
+              <button key={o.id} className={`choice ${mp.chosen === o.id ? 'selected' : ''}`} onClick={() => choose(o)}>
+                {o.label}
+              </button>
+            ))}
           </div>
-          {denied && <p className="muted small">Masumlar görevi sabote edemez. "Yardım et"i seç.</p>}
+          {denied && <p className="muted small">Masumlar görevi sabote edemez. Diğer seçeneklerden birini seç.</p>}
           {mp.chosen && (
             <p className="muted small">
               Seçimini değiştirebilirsin. Diğerleri bekleniyor ({view.readyCount}/{view.readyNeeded}).
@@ -426,12 +437,12 @@ function MissionResult({ view }: { view: RoomView }) {
   const r = view.mission?.result;
   if (!r) return null;
   return (
-    <section className={`card mission-result ${r.success ? 'ok' : 'bad'}`}>
+    <section className={`card mission-result ${r.tone}`}>
       <div className="muted small">
         🎯 Görev ekibi: {view.mission!.teamIds.map((id) => nameOf(view, id)).join(', ')}
       </div>
       <p>
-        {r.success ? '🔒' : '💣'} {r.text}
+        {r.icon} {r.text}
       </p>
     </section>
   );
