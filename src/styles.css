@@ -907,7 +907,11 @@ textarea:focus {
   -webkit-backface-visibility: hidden;
   border-radius: var(--radius);
   border: var(--border-w) solid var(--line);
-  min-height: 240px;
+  /* Kapalı kart herkeste aynı boyda: uzunluğu kötü takımı ele vermesin */
+  min-height: 410px;
+}
+.hold-tall .hold-face {
+  min-height: 500px;
 }
 .hold-front {
   display: flex;
@@ -1024,6 +1028,9 @@ textarea:focus {
   gap: 10px;
 }
 .choices.rooms {
+  grid-template-columns: 1fr 1fr;
+}
+.choices[data-kind='mission'] {
   grid-template-columns: 1fr 1fr;
 }
 .choices.compact {

@@ -23,7 +23,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'casus',
     short: 'Gizli örgütün ajanı',
     description:
-      'Diğer casusları tanırsın (varsa). Her gece ya birini susturursun (ertesi gün tartışmada konuşamaz; kendini de susturabilir ya da kimseyi susturmayabilirsin) ya da Canavar gibi birini ısırırsın (uzun modda ilk ısırık yaralar). Gece en fazla bir ısırık atılır. Sana sahte ipucu verilir, blöf için kullan. Sayınız masumlara eşitlenirse kazanırsınız.',
+      'Diğer casusları tanırsın (varsa). Her gece ya birini susturursun (ertesi gün konuşamaz) ya da ısırırsın (uzun modda ilk ısırık yaralar). İpucun sahtedir, blöf için kullan. Sayınız masumlara eşitlenirse kazanırsınız.',
   },
   canavar: {
     name: 'Canavar',

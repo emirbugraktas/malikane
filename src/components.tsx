@@ -52,7 +52,7 @@ export function Timer({ seconds, big }: { seconds: number | null; big?: boolean 
 }
 
 /** Basılı tutunca kart döner ve gösterir, bırakınca gizler: yandaki göremesin */
-export function HoldReveal({ label, children }: { label: string; children: ReactNode }) {
+export function HoldReveal({ label, children, tall }: { label: string; children: ReactNode; tall?: boolean }) {
   const [open, setOpen] = useState(false);
   const show = () => {
     if (!open) play('swoosh');
@@ -61,7 +61,7 @@ export function HoldReveal({ label, children }: { label: string; children: React
   const hide = () => setOpen(false);
   return (
     <div
-      className={`hold ${open ? 'open' : ''}`}
+      className={`hold ${tall ? 'hold-tall' : ''} ${open ? 'open' : ''}`}
       onPointerDown={(e) => {
         e.preventDefault();
         show();

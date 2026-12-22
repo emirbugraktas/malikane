@@ -59,12 +59,13 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
               for (const t of texts) if (t && /\{\w+(:\w+)?\}/.test(t)) reject(new Error(`Doldurulmamış şablon: ${t}`));
               if (process.env.SHOW && isHost) console.log(`  [${v.settings.scenario}] ${v.morning?.headline} | ${v.me.clue?.flavor} → ${v.me.clue?.meaning}`);
               once('m', () => s.emit('ready'));
-            } else if (isHost) once('mf', () => s.emit('force'));
+            } else if (isHost) once('mf', () => s.emit('force', 'morning'));
             break;
           case 'mission':
             if (v.me.missionPrompt) {
               once('ms', () => s.emit('mission', v.me.missionPrompt!.canSabotage && Math.random() < 0.5 ? 'sabotage' : 'help'));
             }
+            else once('mr', () => s.emit('ready', 'mission'));
             if (!v.mission?.teamIds.length) reject(new Error('Görev ekibi yok'));
             break;
           case 'discussion':
