@@ -365,12 +365,8 @@ export function MissionScreen({ view, seconds }: P) {
   const def = MISSIONS.find((x) => x.id === m?.id);
   const mp = view.me.missionPrompt;
   const team = (m?.teamIds ?? []).map((id) => view.players.find((p) => p.id === id)).filter((p) => !!p);
-  const [denied, setDenied] = useState(false);
   if (!def) return null;
   const choose = (o: MissionOption) => {
-    // Bütün düğmeler herkeste görünür ki yandan bakan masumu/kötüyü ayırt edemesin
-    if (o.sabotage && !mp?.canSabotage) return setDenied(true);
-    setDenied(false);
     vibrate(30);
     // Ses her seçimde aynı: farklı ses sabotajı ele verir
     play('click');
@@ -413,7 +409,6 @@ export function MissionScreen({ view, seconds }: P) {
               </button>
             ))}
           </div>
-          {denied && <p className="muted small">Masumlar görevi sabote edemez. Diğer seçeneklerden birini seç.</p>}
           {mp.chosen && (
             <p className="muted small">
               Seçimini değiştirebilirsin. Diğerleri bekleniyor ({view.readyCount}/{view.readyNeeded}).
@@ -634,8 +629,10 @@ export function EndScreen({ view }: P) {
         </div>
       </section>
       {view.timeline.length > 0 ? (
-        <section className="card">
-          <h3>Meğer neler olmuş…</h3>
+        <details className="card tl-card">
+          <summary>
+            <h3>Meğer neler olmuş…</h3>
+          </summary>
           <div className="timeline">
             {view.timeline.map((d) => (
               <div key={d.round} className="tl-day">
@@ -645,7 +642,7 @@ export function EndScreen({ view }: P) {
               </div>
             ))}
           </div>
-        </section>
+        </details>
       ) : (
         view.log.length > 0 && (
           <section className="card">

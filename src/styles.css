@@ -1668,6 +1668,31 @@ textarea:focus {
   flex-direction: column;
   gap: 14px;
 }
+.tl-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.tl-card summary::-webkit-details-marker {
+  display: none;
+}
+.tl-card summary h3 {
+  margin: 0;
+}
+.tl-card summary::after {
+  content: '▾';
+  font-size: 1.4rem;
+  transition: transform 0.25s;
+}
+.tl-card[open] summary::after {
+  transform: rotate(180deg);
+}
+.tl-card[open] summary {
+  margin-bottom: 12px;
+}
 .tl-day {
   display: flex;
   flex-direction: column;

@@ -989,10 +989,6 @@ export class Room {
     this.startDiscussion();
   }
 
-  private canSabotage(p: Player) {
-    return isBad(p.role) || p.role === 'soytari';
-  }
-
   private startMission() {
     this.phase = 'mission';
     if (!this.missionDeck.length) {
@@ -1023,7 +1019,6 @@ export class Room {
     const p = this.player(id)!;
     const opt = this.missionDef?.options.find((o) => o.id === choice);
     if (!opt) throw new GameError('Geçersiz seçim.');
-    if (opt.sabotage && !this.canSabotage(p)) throw new GameError('Sen görevi sabote edemezsin.');
     this.missionChoices.set(id, choice);
     p.ready = true;
     this.touch();
@@ -1073,8 +1068,9 @@ export class Room {
       const onTable = picks.filter((p) => p.choice === 'masa').length;
       const keepers = picks.filter((p) => p.choice === 'sakla');
       if (keepers.length === 1) this.clueExtra.add(keepers[0].id);
-      for (const _ of saboteurs) {
-        const targets = this.alive.filter((p) => !isBad(p.role) && !this.cluePoisoned.has(p.id));
+      for (const s of saboteurs) {
+        // Masum da sabote edebilir; kendi ipucunu bozmasın
+        const targets = this.alive.filter((p) => p.id !== s.id && !isBad(p.role) && !this.cluePoisoned.has(p.id));
         if (targets.length) this.cluePoisoned.add(C.pick(targets).id);
       }
       if (onTable === 2) this.noSilence = true;
@@ -1309,7 +1305,7 @@ export class Room {
           : undefined,
       missionPrompt:
         this.phase === 'mission' && this.missionTeam.includes(me.id)
-          ? { canSabotage: this.canSabotage(me), chosen: this.missionChoices.get(me.id) }
+          ? { chosen: this.missionChoices.get(me.id) }
           : undefined,
     };
 

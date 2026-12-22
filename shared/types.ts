@@ -84,7 +84,6 @@ export interface MissionInfo {
 }
 
 export interface MissionPrompt {
-  canSabotage: boolean;
   /** Seçilen seçeneğin id'si */
   chosen?: string;
 }

@@ -66,7 +66,7 @@ async function playGame(n: number, players: number): Promise<{ winner: string; r
             if (v.me.missionPrompt) {
               once('ms', () => {
                 const opts = MISSIONS.find((m) => m.id === v.mission!.id)!.options;
-                s.emit('mission', v.me.missionPrompt!.canSabotage && Math.random() < 0.5 ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id);
+                s.emit('mission', Math.random() < (['casus', 'canavar', 'soytari'].includes(v.me.role ?? '') ? 0.5 : 0.1) ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id);
               });
             }
             else once('mr', () => s.emit('ready', 'mission'));
