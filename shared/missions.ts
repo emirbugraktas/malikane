@@ -4,7 +4,7 @@ export type MissionId = 'sigorta' | 'mektup' | 'anahtar';
 export interface MissionOption {
   id: string;
   label: string;
-  /** Sadece casus, Canavar ve Soytarı seçebilir */
+  /** Sabotaj: herkes seçebilir, oyun sonuna kadar açıklanmaz */
   sabotage?: boolean;
 }
 
@@ -62,7 +62,7 @@ export const MISSIONS: MissionDef[] = [
     rules: [
       'İki anahtar da masaya konursa bu gece kimse susturulamaz.',
       'Anahtarını tek başına saklayan yarın sabah gizlice fazladan bir ipucu alır. İkisi de saklarsa kimse bir şey kazanmaz.',
-      'Sabote eden, yarın sabah masum bir oyuncunun ipucunu gizlice bozar.',
+      'Sabote eden, yarın sabah başka bir masumun ipucunu gizlice bozar.',
       'Sadece masadaki anahtar sayısı açıklanır. Eksik anahtar saklanmış da olabilir, sabotaj da.',
     ],
     options: [

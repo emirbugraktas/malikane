@@ -139,8 +139,8 @@ export function Rules() {
         <li>
           <b>Görev (açıksa):</b> Rastgele iki kişi seçilir ve gizlice karar verir. Üç senaryo sırayla gelir:
           <b> Sigorta Odası</b> (aynı kabloyu seçerseniz fazladan ipucu, yoksa ipucunuz gider), <b>Yanmış Mektup</b>{' '}
-          (herkese bir bilgi okunur ama sahte olabilir), <b>Kayıp Anahtarlar</b> (paylaş ya da kendine sakla). Sadece
-          kötüler ve Soytarı sabote edebilir; sabotaj olup olmadığı oyun sonuna kadar açıklanmaz.
+          (herkese bir bilgi okunur ama sahte olabilir), <b>Kayıp Anahtarlar</b> (paylaş ya da kendine sakla). Masumlar
+          dahil herkes sabote edebilir; sabotaj olup olmadığı oyun sonuna kadar açıklanmaz.
         </li>
         <li>
           <b>Tartışma:</b> İpuçlarını paylaşın, blöf yapın, uygulamanın meydan okumasına uyun. Susturulan kişi

@@ -35,7 +35,7 @@ for (let i = 0; i < count; i++) {
     } else if (v.phase === 'mission' && v.me.missionPrompt) {
       done.add(key);
       const opts = MISSIONS.find((m) => m.id === v.mission!.id)!.options;
-      const c = v.me.missionPrompt.canSabotage && Math.random() < 0.5 ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id;
+      const c = Math.random() < (['casus', 'canavar', 'soytari'].includes(v.me.role ?? '') ? 0.5 : 0.1) ? 'sabotage' : pick(opts.filter((o) => !o.sabotage)).id;
       setTimeout(() => s.emit('mission', c), delay);
     } else if (v.phase === 'vote' && v.me.alive) {
       done.add(key);
