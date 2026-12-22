@@ -7,7 +7,7 @@ import {
   EventBanner,
   GhostBanner,
   GhostGuess,
-  HoldReveal,
+  FlipCard,
   PlayerChip,
   RitualBanner,
   Scoreboard,
@@ -113,8 +113,8 @@ export function RoleScreen({ view }: P) {
   return (
     <div className="screen">
       <h2 className="center">Rolün hazır… 🤫</h2>
-      <p className="center muted">Telefonunu kimse görmesin. Kartı çevirmek için basılı tut.</p>
-      <HoldReveal label="Rol kartını gör" tall>
+      <p className="center muted">Telefonunu kimse görmesin. Kartı çevirmek için dokun, kapatmak için tekrar dokun.</p>
+      <FlipCard label="Rol kartını gör" tall>
         {role && (
           <div className={`role-card team-${role.team}`} data-role={view.me.role}>
             <div className="role-emoji">{role.emoji}</div>
@@ -125,7 +125,7 @@ export function RoleScreen({ view }: P) {
             <BluffNote view={view} />
           </div>
         )}
-      </HoldReveal>
+      </FlipCard>
       <ReadyButton view={view} label="Rolümü anladım" />
       <HostSkip view={view} label="Beklemeden geceyi başlat" />
     </div>
@@ -305,7 +305,7 @@ function ClueReveal({ view }: { view: RoomView }) {
   if (!clue && !det && !sniff && !watch && !bluff) return null;
   return (
     // Görevler açıkken kart herkeste uzun: fazladan ipucu alan, kapalı kartın boyundan anlaşılmasın
-    <HoldReveal label="Gizli ipucunu gör" tall={view.settings.missions === 'acik'}>
+    <FlipCard label="Gizli ipucunu gör" tall={view.settings.missions === 'acik'}>
       <div className="clue">
         {clue && (
           <>
@@ -330,7 +330,7 @@ function ClueReveal({ view }: { view: RoomView }) {
         {watch && <p className="det">🏮 Fener nöbeti: {watch}</p>}
         <BluffNote view={view} withNote />
       </div>
-    </HoldReveal>
+    </FlipCard>
   );
 }
 

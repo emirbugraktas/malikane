@@ -51,39 +51,35 @@ export function Timer({ seconds, big }: { seconds: number | null; big?: boolean 
   );
 }
 
-/** Basılı tutunca kart döner ve gösterir, bırakınca gizler: yandaki göremesin */
-export function HoldReveal({ label, children, tall }: { label: string; children: ReactNode; tall?: boolean }) {
+/** Bir dokunuşta kart döner ve açılır, ikinci dokunuşta kapanır. Aşama değişince ekranla birlikte kapalı başlar */
+export function FlipCard({ label, children, tall }: { label: string; children: ReactNode; tall?: boolean }) {
   const [open, setOpen] = useState(false);
-  const show = () => {
-    if (!open) play('swoosh');
-    setOpen(true);
+  const toggle = () => {
+    play('swoosh');
+    setOpen((o) => !o);
   };
-  const hide = () => setOpen(false);
   return (
     <div
       className={`hold ${tall ? 'hold-tall' : ''} ${open ? 'open' : ''}`}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        show();
-      }}
-      onPointerUp={hide}
-      onPointerLeave={hide}
-      onPointerCancel={hide}
-      onContextMenu={(e) => e.preventDefault()}
+      onClick={toggle}
       role="button"
+      aria-expanded={open}
       tabIndex={0}
-      onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && show()}
-      onKeyUp={hide}
-      onBlur={hide}
+      onKeyDown={(e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      }}
     >
       <div className="hold-inner">
         <div className="hold-face hold-front">
           <span className="hold-icon">✋</span>
           <span className="hold-label">{label}</span>
-          <small>Basılı tut · bırakınca gizlenir</small>
+          <small>Açmak için dokun</small>
         </div>
         <div className="hold-face hold-back" aria-hidden={!open}>
           <div className="hold-content">{children}</div>
+          <small className="hold-close">Kapatmak için tekrar dokun</small>
         </div>
       </div>
     </div>
